@@ -1,4 +1,3 @@
-// FIXED: Added 'React' import
 import React, { useRef, useEffect } from 'react';
 import './Squares.css';
 
@@ -38,11 +37,10 @@ const Squares = ({
           const squareX = x - (gridOffset.current.x % squareSize);
           const squareY = y - (gridOffset.current.y % squareSize);
 
-          // This logic is complex, assuming it works as intended for hover effects
           if (
             hoveredSquare.current &&
-            Math.floor((mouseX - squareX) / squareSize) === 0 &&
-            Math.floor((mouseY - squareY) / squareSize) === 0
+            Math.floor((mousePosition.current.x - squareX) / squareSize) === 0 &&
+            Math.floor((mousePosition.current.y - squareY) / squareSize) === 0
           ) {
             ctx.fillStyle = hoverFillColor;
             ctx.fillRect(squareX, squareY, squareSize, squareSize);
@@ -54,26 +52,26 @@ const Squares = ({
       }
     };
     
-    let mouseX = -1, mouseY = -1;
+    let mousePosition = { current: { x: -1, y: -1 } };
 
     const updateAnimation = () => {
       const effectiveSpeed = Math.max(speed, 0.1);
       switch (direction) {
         case 'right':
-          gridOffset.current.x = (gridOffset.current.x - effectiveSpeed);
+          gridOffset.current.x -= effectiveSpeed;
           break;
         case 'left':
-          gridOffset.current.x = (gridOffset.current.x + effectiveSpeed);
+          gridOffset.current.x += effectiveSpeed;
           break;
         case 'up':
-          gridOffset.current.y = (gridOffset.current.y + effectiveSpeed);
+          gridOffset.current.y += effectiveSpeed;
           break;
         case 'down':
-          gridOffset.current.y = (gridOffset.current.y - effectiveSpeed);
+          gridOffset.current.y -= effectiveSpeed;
           break;
         case 'diagonal':
-          gridOffset.current.x = (gridOffset.current.x - effectiveSpeed);
-          gridOffset.current.y = (gridOffset.current.y - effectiveSpeed);
+          gridOffset.current.x -= effectiveSpeed;
+          gridOffset.current.y -= effectiveSpeed;
           break;
         default:
           break;
@@ -85,14 +83,12 @@ const Squares = ({
 
     const handleMouseMove = event => {
       const rect = canvas.getBoundingClientRect();
-      mouseX = event.clientX - rect.left;
-      mouseY = event.clientY - rect.top;
+      mousePosition.current = { x: event.clientX - rect.left, y: event.clientY - rect.top };
     };
 
     const handleMouseLeave = () => {
-      mouseX = -1;
-      mouseY = -1;
       hoveredSquare.current = null;
+      mousePosition.current = { x: -1, y: -1 };
     };
 
     canvas.addEventListener('mousemove', handleMouseMove);
@@ -111,5 +107,4 @@ const Squares = ({
   return <canvas ref={canvasRef} className={`squares-canvas ${className}`}></canvas>;
 };
 
-// ADDED: Export the component
 export default Squares;

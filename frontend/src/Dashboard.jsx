@@ -1,56 +1,63 @@
 import React, { useState, useEffect } from 'react';
-// FIXED: Changed 'Speedometer' to the correct icon name 'GaugeCircle'
 import { ArrowLeft, Car, GaugeCircle, TrafficCone } from 'lucide-react';
 
 const Dashboard = ({ onBack }) => {
-  const [intersectionData, setIntersectionData] = useState({
-    'Main St & Park Ave': {
-      status: 'Congested',
-      vehicleCount: 18,
-      averageSpeed: 10,
-      signals: { North: 'red', South: 'green', East: 'red', West: 'green' }
-    },
-    'Oak Rd & 2nd St': {
-      status: 'Flowing',
-      vehicleCount: 5,
-      averageSpeed: 34,
-      signals: { North: 'green', South: 'red', East: 'green', West: 'red' }
-    },
-  });
+  const [intersectionData, setIntersectionData] = useState(null);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      setIntersectionData(prevData => {
-        const newData = JSON.parse(JSON.stringify(prevData));
-        Object.keys(newData).forEach(intersection => {
-          const signals = newData[intersection].signals;
-          newData[intersection].signals = {
-            North: signals.North === 'red' ? 'green' : 'red',
-            South: signals.South === 'red' ? 'green' : 'red',
-            East: signals.East === 'red' ? 'green' : 'red',
-            West: signals.West === 'red' ? 'green' : 'red',
-          };
-        });
-        return newData;
-      });
-    }, 5000);
-    return () => clearInterval(interval);
-  }, []);
+    // 🔌 Use the EventSource API to connect to your SSE stream
+    const eventSource = new EventSource('http://localhost:8080/status/stream');
+
+    // Handler for when the connection is successfully opened
+    eventSource.onopen = () => {
+      console.log("Connection to stream opened.");
+      setError(null);
+    };
+
+    // ✨ Handler for receiving messages from the server
+    eventSource.onmessage = (event) => {
+      // The data from the server is a JSON string, so we parse it
+      const parsedData = JSON.parse(event.data);
+      setIntersectionData(parsedData);
+    };
+
+    // Handler for any errors with the connection
+    eventSource.onerror = () => {
+      console.error("EventSource failed.");
+      setError("Lost connection to the traffic management system. Attempting to reconnect...");
+      // The browser will automatically try to reconnect. If you want to stop it, you can close it here.
+      // eventSource.close(); 
+    };
+
+    // 🧹 The cleanup function is crucial: it closes the connection when the component unmounts
+    return () => {
+      console.log("Closing connection to stream.");
+      eventSource.close();
+    };
+  }, []); // The empty dependency array ensures this effect runs only once
+
+  // --- The rest of your component's rendering logic remains the same ---
 
   const getStatusColor = (status) => (status === 'Congested' ? 'bg-red-600' : 'bg-green-600');
   const getSignalColor = (signalState) => (signalState === 'green' ? 'bg-green-500' : 'bg-red-500');
 
+  if (error && !intersectionData) {
+    return <div className="min-h-screen flex items-center justify-center text-red-400 text-xl">{error}</div>;
+  }
+
   if (!intersectionData) {
     return (
       <div className="min-h-screen flex items-center justify-center text-white">
-        Loading Dashboard...
+        Connecting to traffic stream...
       </div>
     );
   }
 
   const renderIntersectionCard = (name, data) => (
     !data ? null : (
-      <div key={name} className="bg-gray-800/60 p-6 rounded-xl shadow-lg border border-gray-700/50 flex flex-col h-full">
+      <div key={name} className="bg-gray-700/50 backdrop-blur-sm p-6 rounded-xl shadow-lg border border-gray-600/50 flex flex-col h-full">
+        {/* Card content JSX is unchanged */}
         <h3 className="text-xl font-semibold mb-4 text-white flex items-center">
           <TrafficCone className="w-5 h-5 text-green-400 mr-2" /> {name}
         </h3>
@@ -65,15 +72,14 @@ const Dashboard = ({ onBack }) => {
           <span className="text-white text-md font-medium">{data.vehicleCount}</span>
         </div>
         <div className="flex items-center justify-between mb-6">
-          {/* FIXED: Using the correct GaugeCircle component here */}
           <span className="text-gray-400 text-sm flex items-center"><GaugeCircle className="w-4 h-4 mr-1" /> Avg Speed:</span>
           <span className="text-white text-md font-medium">{data.averageSpeed} km/h</span>
         </div>
-        <div className="flex-grow bg-gray-900/50 p-4 rounded-lg border border-gray-700/40 mt-auto">
+        <div className="flex-grow bg-gray-800/50 p-4 rounded-lg border-gray-700/40 mt-auto">
           <h4 className="text-md font-semibold mb-3 text-green-300">Live Signals</h4>
           <div className="grid grid-cols-2 gap-3">
             {data.signals && Object.entries(data.signals).map(([direction, state]) => (
-              <div key={direction} className="flex items-center justify-between bg-gray-700/40 p-2 rounded-md">
+              <div key={direction} className="flex items-center justify-between bg-gray-700 p-2 rounded-md">
                 <span className="text-gray-300 text-sm">{direction}</span>
                 <span className={`w-3 h-3 rounded-full ${getSignalColor(state)}`}></span>
               </div>
@@ -86,6 +92,7 @@ const Dashboard = ({ onBack }) => {
 
   return (
     <div className="min-h-screen p-8 text-white font-sans">
+      {/* Header and other JSX is unchanged */}
       <div className="flex justify-between items-center mb-10">
         <button onClick={onBack} className="flex items-center text-gray-400 hover:text-green-400 transition-colors">
           <ArrowLeft className="w-5 h-5 mr-2" /> Back
@@ -95,8 +102,10 @@ const Dashboard = ({ onBack }) => {
         </h1>
         <div className="w-20"></div>
       </div>
+      {error && <p className="text-center text-yellow-400 mb-4">{error}</p>}
       <p className="text-center text-gray-500 mb-12 text-lg">Real-Time Urban Congestion Dashboard</p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-6xl mx-auto">
+        {/* Assuming `intersectionData` now has the same shape as your previous state */}
         {Object.entries(intersectionData).map(([name, data]) => renderIntersectionCard(name, data))}
       </div>
     </div>

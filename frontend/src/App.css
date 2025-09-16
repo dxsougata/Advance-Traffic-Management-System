@@ -1,43 +1,16 @@
-
-#root {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 2rem;
-  text-align: center;
+/* Main container for the entire application */
+.app-container {
+  position: relative; /* This is essential for positioning the background canvas */
+  width: 100%;
+  min-height: 100vh;
 }
 
-.logo {
-  height: 6em;
-  padding: 1.5em;
-  will-change: filter;
-  transition: filter 300ms;
-}
-.logo:hover {
-  filter: drop-shadow(0 0 2em #646cffaa);
-}
-.logo.react:hover {
-  filter: drop-shadow(0 0 2em #61dafbaa);
-}
-
-@keyframes logo-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  a:nth-of-type(2) .logo {
-    animation: logo-spin infinite 20s linear;
-  }
-}
-
-.card {
-  padding: 2em;
-}
-
-.read-the-docs {
-  color: #888;
+/* Wrapper for page content (LoginPage, Dashboard) */
+.page-content {
+  position: relative; /* Lifts the content above the background */
+  z-index: 10; /* Ensures content is on top of the canvas */
+  width: 100%;
+  min-height: 100vh; /* Make sure it fills the screen height */
+  display: flex; 
+  flex-direction: column;
 }

@@ -1,10 +1,15 @@
-
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite' // Yeh nayi line add hui hai
+import tailwindcss from '@tailwindcss/vite'
+import path from "path" // 1. Add this line
 
-// https://vite.dev/config/
+// https://vitejs.dev/config/
 export default defineConfig({
-  // Yahan hum 'tailwindcss()' ko add kar rahe hain
   plugins: [react(), tailwindcss()],
+  // 2. Add this 'resolve' section
+  resolve: {
+    alias: {
+      "@": path.resolve(__dirname, "./src"),
+    },
+  },
 })
