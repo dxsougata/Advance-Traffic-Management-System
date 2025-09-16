@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- generated on 2025-09-16 13:46:25 by Eclipse SUMO netedit Version 1.24.0
+-->
+
+<additional xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/additional_file.xsd">
+    <!-- Detectors -->
+    <laneAreaDetector id="Node1-2-EB-0" lane="Node1-2-EB_0" pos="31.45" length="10.00" period="300.00" file="e2_0.xml"/>
+    <laneAreaDetector id="Node1-2-EB-1" lane="Node1-2-EB_1" pos="31.20" length="10.00" period="300.00" file="e2_1.xml"/>
+    <laneAreaDetector id="Node2-7-SB-0" lane="Node2-7-SB_0" pos="7.45" length="10.00" period="300.00" file="e2_2.xml"/>
+    <laneAreaDetector id="Node2-7-SB-1" lane="Node2-7-SB_1" pos="7.20" length="10.00" period="300.00" file="e2_4.xml"/>
+</additional>
