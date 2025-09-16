@@ -1,56 +1,48 @@
-
-
 import React, { useState } from 'react';
-// FIXED: The paths now point to the files in the current folder.
 import LoginPage from './LoginPage.jsx';
 import HeroPage from './HeroPage.jsx';
 import Dashboard from './Dashboard.jsx';
-
+import Squares from './Squares.jsx';
 
 function App() {
-  // We use a state to track which page we are on: 'login', 'hero', or 'dashboard'
   const [page, setPage] = useState('login');
-
-  const handleGetStarted = () => {
-    setPage('hero');
-  };
-  
-  const handleLogin = () => {
-    // For now, login also just goes to the hero page.
-    // In a real app, you would validate credentials here.
-    setPage('hero');
-  };
-
-  const handleStartDashboard = () => {
-    setPage('dashboard');
-  };
-
-  // --- NEW: Function to handle going back ---
+  const handleGetStarted = () => setPage('hero');
+  const handleLogin = () => setPage('hero');
+  const handleStartDashboard = () => setPage('dashboard');
   const handleBack = () => {
-    if (page === 'hero') {
-      setPage('login'); // From hero, go back to login
-    } else if (page === 'dashboard') {
-      setPage('hero'); // From dashboard, go back to hero
-    }
+    if (page === 'hero') setPage('login');
+    else if (page === 'dashboard') setPage('hero');
   };
 
-  // Render the correct page based on the current state
-  if (page === 'login') {
-    return <LoginPage onGetStarted={handleGetStarted} onLogin={handleLogin} />;
-  }
-  
-  if (page === 'hero') {
-    // Pass the new handleBack function to the HeroPage
-    return <HeroPage onStart={handleStartDashboard} onBack={handleBack} />;
-  }
+  const renderPage = () => {
+    if (page === 'login') {
+      return <LoginPage onGetStarted={handleGetStarted} onLogin={handleLogin} />;
+    }
+    if (page === 'hero') {
+      return <HeroPage onStart={handleStartDashboard} onBack={handleBack} />;
+    }
+    if (page === 'dashboard') {
+      return <Dashboard onBack={handleBack} />;
+    }
+    return null;
+  };
 
-  if (page === 'dashboard') {
-    // Pass the new handleBack function to the Dashboard
-    return <Dashboard onBack={handleBack} />;
-  }
-
-  return null; // Should not happen
+  return (
+    // FIXED: Changed bg-[#0d1a0f] to bg-black
+    <div className="relative w-full min-h-screen bg-black"> 
+      <Squares 
+        speed={0.5} 
+        squareSize={30}
+        direction='diagonal'
+        // Keeping a subtle green for the grid lines
+        borderColor='rgba(134, 239, 172, 0.2)' 
+        hoverFillColor='rgba(134, 239, 172, 0.5)'
+      />
+      <div className="relative z-10 w-full h-full">
+        {renderPage()}
+      </div>
+    </div>
+  );
 }
 
 export default App;
-

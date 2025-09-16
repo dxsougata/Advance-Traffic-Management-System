@@ -1,4 +1,3 @@
-
 import React from 'react';
 import Navbar from './Navbar.jsx';
 import Footer from './Footer.jsx';
@@ -12,28 +11,18 @@ const HeroPage = ({ onStart, onBack }) => {
 
       <main className="flex-grow flex flex-col justify-center items-start px-2 md:px-8">
         <div className="text-6xl md:text-8xl font-bold uppercase leading-none tracking-tighter">
-          <h2
-            className="animate-slide-up opacity-0"
-            style={{ animationFillMode: 'forwards', animationDelay: '0.2s' }}
-          >
+          <h2>
             Smart Traffic
           </h2>
           <div className="flex items-center">
             <div
-              className="w-[12vw] h-[7vw] bg-green-500 rounded-md mr-4 animate-slide-up opacity-0"
-              style={{ animationFillMode: 'forwards', animationDelay: '0.4s' }}
+              className="w-[12vw] h-[7vw] bg-green-500 rounded-md mr-4"
             ></div>
-            <h2
-              className="animate-slide-up opacity-0"
-              style={{ animationFillMode: 'forwards', animationDelay: '0.6s' }}
-            >
+            <h2>
               Management
             </h2>
           </div>
-          <h2
-            className="animate-slide-up opacity-0"
-            style={{ animationFillMode: 'forwards', animationDelay: '0.8s' }}
-          >
+          <h2>
             System
           </h2>
         </div>
