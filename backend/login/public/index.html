@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Backend Basic - Demo</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <main class="container">
+    <h1>Users Demo</h1>
+
+    <section class="card">
+      <h2>Sign up</h2>
+      <form id="signup-form">
+        <input name="name" placeholder="Name" required />
+        <input name="email_id" placeholder="Email" type="email" required />
+        <input name="password" placeholder="Password" type="password" required />
+        <button type="submit">Sign up</button>
+      </form>
+      <div id="signup-result" class="result"></div>
+    </section>
+
+    <section class="card">
+      <h2>Login</h2>
+      <form id="login-form">
+        <input name="email_id" placeholder="Email" type="email" required />
+        <input name="password" placeholder="Password" type="password" required />
+        <button type="submit">Login</button>
+      </form>
+      <div id="login-result" class="result"></div>
+    </section>
+
+    <section class="card">
+      <h2>Current User</h2>
+      <button id="whoami">Who am I?</button>
+      <pre id="whoami-result"></pre>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
