@@ -6,31 +6,38 @@ const Dashboard = ({ onBack }) => {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    // 🔌 Connect to FastAPI SSE stream
-    const eventSource = new EventSource('http://localhost:8000/status/stream');
+    let eventSource;
 
-    eventSource.onopen = () => {
-      console.log("✅ Connected to traffic stream");
-      setError(null);
+    const connectStream = () => {
+      eventSource = new EventSource('http://localhost:8000/status/stream');
+
+      eventSource.onopen = () => {
+        console.log("✅ Connected to traffic stream");
+        setError(null);
+      };
+
+      eventSource.onmessage = (event) => {
+        try {
+          const parsedData = JSON.parse(event.data);
+          setIntersectionData(parsedData);
+        } catch (e) {
+          console.error("❌ Error parsing SSE data:", e);
+        }
+      };
+
+      eventSource.onerror = () => {
+        console.error("❌ SSE connection failed. Reconnecting...");
+        setError("Lost connection to the traffic management system. Reconnecting...");
+        eventSource.close();
+        setTimeout(connectStream, 3000); // retry after 3 seconds
+      };
     };
 
-    eventSource.onmessage = (event) => {
-      try {
-        const parsedData = JSON.parse(event.data);
-        setIntersectionData(parsedData);
-      } catch (e) {
-        console.error("❌ Error parsing SSE data:", e);
-      }
-    };
-
-    eventSource.onerror = () => {
-      console.error("❌ SSE connection failed.");
-      setError("Lost connection to the traffic management system. Reconnecting...");
-    };
+    connectStream();
 
     return () => {
       console.log("🔌 Closing SSE connection");
-      eventSource.close();
+      if (eventSource) eventSource.close();
     };
   }, []);
 
@@ -72,9 +79,7 @@ const Dashboard = ({ onBack }) => {
       <div className="flex items-center justify-between mb-3">
         <span className="text-gray-400 text-sm">Status:</span>
         <span
-          className={`${getStatusColor(
-            data.status
-          )} text-white text-xs font-bold px-2 py-1 rounded-full`}
+          className={`${getStatusColor(data.status)} text-white text-xs font-bold px-2 py-1 rounded-full`}
         >
           {data.status}
         </span>
@@ -85,9 +90,7 @@ const Dashboard = ({ onBack }) => {
         <span className="text-gray-400 text-sm flex items-center">
           <Car className="w-4 h-4 mr-1" /> Vehicle Count:
         </span>
-        <span className="text-white text-md font-medium">
-          {data.vehicleCount}
-        </span>
+        <span className="text-white text-md font-medium">{data.vehicleCount}</span>
       </div>
 
       {/* Average Speed */}
@@ -95,16 +98,12 @@ const Dashboard = ({ onBack }) => {
         <span className="text-gray-400 text-sm flex items-center">
           <GaugeCircle className="w-4 h-4 mr-1" /> Avg Speed:
         </span>
-        <span className="text-white text-md font-medium">
-          {data.averageSpeed} km/h
-        </span>
+        <span className="text-white text-md font-medium">{data.averageSpeed} km/h</span>
       </div>
 
       {/* Live Signals */}
       <div className="flex-grow bg-gray-800/50 p-4 rounded-lg border-gray-700/40 mt-auto">
-        <h4 className="text-md font-semibold mb-3 text-green-300">
-          Live Signals
-        </h4>
+        <h4 className="text-md font-semibold mb-3 text-green-300">Live Signals</h4>
         <div className="grid grid-cols-2 gap-3">
           {data.signals &&
             Object.entries(data.signals).map(([direction, state]) => (
@@ -113,9 +112,7 @@ const Dashboard = ({ onBack }) => {
                 className="flex items-center justify-between bg-gray-700 p-2 rounded-md"
               >
                 <span className="text-gray-300 text-sm">{direction}</span>
-                <span
-                  className={`w-3 h-3 rounded-full ${getSignalColor(state)}`}
-                ></span>
+                <span className={`w-3 h-3 rounded-full ${getSignalColor(state)}`}></span>
               </div>
             ))}
         </div>
@@ -139,9 +136,7 @@ const Dashboard = ({ onBack }) => {
         <div className="w-20"></div>
       </div>
 
-      {error && (
-        <p className="text-center text-yellow-400 mb-4">{error}</p>
-      )}
+      {error && <p className="text-center text-yellow-400 mb-4">{error}</p>}
 
       <p className="text-center text-gray-500 mb-12 text-lg">
         Real-Time Urban Congestion Dashboard

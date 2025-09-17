@@ -1,15 +1,15 @@
-# main.py
 from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
+from fastapi.middleware.cors import CORSMiddleware
 import asyncio
 import json
-import numpy as np
 import os
 import sys
-from sumo_env import SumoEnvironment
-from dqn_agent import DQNAgent
+from .sumo_env import SumoEnvironment
 
-# Ensure SUMO tools are on sys.path before importing traci
+# ==============================
+# SUMO PATH
+# ==============================
 if "SUMO_HOME" in os.environ:
     tools_path = os.path.join(os.environ["SUMO_HOME"], "tools")
     if tools_path not in sys.path:
@@ -21,18 +21,19 @@ import traci
 
 app = FastAPI()
 
-# Initialize environment
-env = SumoEnvironment(sumo_cfg="mlsumo.sumocfg")
-state_size = len(env.detectors) + 1  # queue lengths + phase
-action_size = 2
+# CORS for frontend (adjust origins as needed)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
-# Load trained DQN
-# Resolve model path relative to this file, but allow absolute paths
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-MODEL_PATH = os.path.join(BASE_DIR, "trained_dqn_model.h5")
-if not os.path.exists(MODEL_PATH):
-    raise SystemExit(f"Model file not found at '{MODEL_PATH}'. Place 'trained_dqn_model.h5' in 'backend/'.")
-agent = DQNAgent(state_size, action_size, model_path=MODEL_PATH)
+# ==============================
+# INIT ENVIRONMENT
+# ==============================
+env = SumoEnvironment(sumo_cfg="mlsumo.sumocfg", step_length=0.1)
 
 @app.on_event("startup")
 def start_sumo():
@@ -42,50 +43,60 @@ def start_sumo():
 def shutdown_sumo():
     env.close()
 
+# ==============================
+# STREAMING ENDPOINT
+# ==============================
 @app.get("/status/stream")
 async def stream_traffic():
     async def event_generator():
         while True:
-            # Get current state
-            state = env.get_state().reshape(1, -1)
-            # Choose action using DQN
-            action = agent.choose_action(state)
-            # Apply action in SUMO
-            next_state, reward, done = env.step(action)
+            try:
+                state = env.get_state()
+                action = 0  # placeholder for now
+                next_state, reward, done = env.step(action)
 
-            # Prepare lane-level data for frontend
-            lanes_data = {}
-            for det in env.detectors:
-                veh_count = traci.lanearea.getLastStepVehicleNumber(det)
-                avg_speed = traci.lanearea.getLastStepMeanSpeed(det)
-                congestion = min(100, int((veh_count / 10) * 100))
-                if congestion < 30:
-                    level = "Low"
-                elif congestion < 70:
-                    level = "Medium"
+                # Aggregate for frontend expected shape
+                vehicle_counts = []
+                speeds = []
+                for det in env.detectors:
+                    vc = traci.lanearea.getLastStepVehicleNumber(det)
+                    sp = traci.lanearea.getLastStepMeanSpeed(det)
+                    vehicle_counts.append(vc)
+                    if sp >= 0:
+                        speeds.append(sp)
+
+                total_vehicle_count = int(sum(vehicle_counts))
+                avg_speed_value = round(float(sum(speeds) / len(speeds)), 2) if speeds else 0.0
+
+                # Simple congestion metric
+                lane_capacity = 10
+                congestion_per = (total_vehicle_count / max(1, lane_capacity * len(env.detectors))) * 100
+                if congestion_per < 30:
+                    status_level = "Low"
+                elif congestion_per < 70:
+                    status_level = "Medium"
                 else:
-                    level = "High"
-                lanes_data[det] = {
-                    "vehicleCount": int(veh_count),
-                    "averageSpeed": round(avg_speed, 2),
-                    "status": level
+                    status_level = "High"
+
+                signals = {
+                    det: ("green" if next_state[-1] % 2 == 0 else "red") for det in env.detectors
                 }
 
-            # Prepare traffic light signals
-            signals = {det: "green" if next_state[-1] % 2 == 0 else "red" for det in env.detectors}
+                # Wrap as intersection keyed object
+                intersection_name = getattr(env, "TLS_ID", "Intersection")
+                data = {
+                    intersection_name: {
+                        "status": status_level,
+                        "vehicleCount": total_vehicle_count,
+                        "averageSpeed": avg_speed_value,
+                        "signals": signals,
+                    }
+                }
 
-            # Send JSON
-            data = {
-                "lanes": lanes_data,
-                "signals": signals,
-                "action": int(action),
-                "reward": float(reward),
-                "done": bool(done),
-                "time": float(traci.simulation.getTime())
-            }
-
-            yield f"data: {json.dumps(data)}\n\n"
-
-            await asyncio.sleep(1)  # 1-second delay for frontend
+                yield f"data: {json.dumps(data)}\n\n"
+                await asyncio.sleep(1)  # update every 1 second
+            except Exception as e:
+                print(f"⚠️ Streaming error: {e}")
+                await asyncio.sleep(1)
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
