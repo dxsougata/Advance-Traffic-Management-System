@@ -27,7 +27,9 @@ if "SUMO_HOME" in os.environ:
 else:
     sys.exit("Please declare environment variable 'SUMO_HOME'")
 
-SUMO_CFG = "mlsumo.sumocfg"
+import traci
+
+SUMO_CFG = os.path.join(BASE_DIR, "mlsumo.sumocfg")
 TOTAL_TEST_STEPS = 2000
 
 # Detector IDs
