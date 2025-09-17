@@ -82,9 +82,29 @@ async def stream_traffic():
                 else:
                     status_level = "High"
 
-                signals = {
-                    det: ("green" if next_state[-1] % 2 == 0 else "red") for det in env.detectors
-                }
+                # Derive signals from current TLS phase
+                try:
+                    current_phase = traci.trafficlight.getPhase(getattr(env, "TLS_ID", ""))
+                except Exception:
+                    current_phase = 0
+
+                # Group detectors by approach using ID substrings (EB vs SB)
+                eb_detectors = [d for d in env.detectors if "-EB-" in d]
+                sb_detectors = [d for d in env.detectors if "-SB-" in d]
+
+                # Simple 2-phase plan assumption: even -> EB green, odd -> SB green
+                eb_green = (current_phase % 2 == 0)
+                sb_green = not eb_green
+
+                signals = {}
+                for d in eb_detectors:
+                    signals[d] = "green" if eb_green else "red"
+                for d in sb_detectors:
+                    signals[d] = "green" if sb_green else "red"
+                # Any other detectors default to red
+                for d in env.detectors:
+                    if d not in signals:
+                        signals[d] = "red"
 
                 # Wrap as intersection keyed object
                 intersection_name = getattr(env, "TLS_ID", "Intersection")

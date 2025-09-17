@@ -47,8 +47,12 @@ const Dashboard = ({ onBack }) => {
     return 'bg-green-600'; // Low
   };
 
-  const getSignalColor = (signalState) =>
-    signalState === 'green' ? 'bg-green-500' : 'bg-red-500';
+  const getSignalColor = (signalState) => {
+    const s = String(signalState || '').toLowerCase();
+    if (s === 'green') return 'bg-green-500';
+    if (s === 'yellow' || s === 'amber') return 'bg-yellow-400';
+    return 'bg-red-500';
+  };
 
   if (error && !intersectionData) {
     return (
@@ -106,15 +110,22 @@ const Dashboard = ({ onBack }) => {
         <h4 className="text-md font-semibold mb-3 text-green-300">Live Signals</h4>
         <div className="grid grid-cols-2 gap-3">
           {data.signals &&
-            Object.entries(data.signals).map(([direction, state]) => (
-              <div
-                key={direction}
-                className="flex items-center justify-between bg-gray-700 p-2 rounded-md"
-              >
-                <span className="text-gray-300 text-sm">{direction}</span>
-                <span className={`w-3 h-3 rounded-full ${getSignalColor(state)}`}></span>
-              </div>
-            ))}
+            Object.entries(data.signals).map(([direction, state]) => {
+              const colorClass = getSignalColor(state);
+              const label = String(state || '').toUpperCase();
+              return (
+                <div
+                  key={direction}
+                  className="flex items-center justify-between bg-gray-700 p-2 rounded-md"
+                >
+                  <span className="text-gray-300 text-sm">{direction}</span>
+                  <div className="flex items-center gap-2">
+                    <span className={`w-3 h-3 rounded-full ${colorClass}`}></span>
+                    <span className="text-xs text-gray-300">{label}</span>
+                  </div>
+                </div>
+              );
+            })}
         </div>
       </div>
     </div>
