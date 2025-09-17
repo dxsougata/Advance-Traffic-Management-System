@@ -1,0 +1,25 @@
+{
+  "name": "backend-basic",
+  "version": "1.0.0",
+  "description": "Learn for basic",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon index.js"
+  },
+  "keywords": [
+    "node"
+  ],
+  "author": "soham mangal",
+  "license": "ISC",
+  "dependencies": {
+    "env": "^0.0.2",
+    "express": "^5.1.0",
+    "mongoose": "^8.18.1",
+    "uuid": "^13.0.0",
+    "cookie-parser": "^1.4.7"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.10"
+  }
+}
