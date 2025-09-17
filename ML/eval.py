@@ -2,13 +2,19 @@ import os
 import sys
 import numpy as np
 from tensorflow.keras.models import load_model
-import traci
 import matplotlib.pyplot as plt
 
 # ======================
-# Load Trained DQN Model
+# Paths & Model Loading
 # ======================
-MODEL_PATH = "trained_dqn_model.h5"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+MODEL_PATH = os.path.join(BASE_DIR, "trained_dqn_model.h5")
+
+if not os.path.exists(MODEL_PATH):
+    sys.exit(
+        f"Model file not found at '{MODEL_PATH}'. Ensure the file exists next to 'eval.py' or update MODEL_PATH."
+    )
+
 dqn_model = load_model(MODEL_PATH, compile=False)  # compile=False avoids mse deserialization error
 print(f"Loaded trained DQN model from {MODEL_PATH}")
 
@@ -21,7 +27,9 @@ if "SUMO_HOME" in os.environ:
 else:
     sys.exit("Please declare environment variable 'SUMO_HOME'")
 
-SUMO_CFG = "mlsumo.sumocfg"
+import traci
+
+SUMO_CFG = os.path.join(BASE_DIR, "mlsumo.sumocfg")
 TOTAL_TEST_STEPS = 2000
 
 # Detector IDs
