@@ -27,18 +27,15 @@ if "SUMO_HOME" in os.environ:
 else:
     sys.exit("Please declare environment variable 'SUMO_HOME'")
 
-import traci
-
-SUMO_CFG = os.path.join(BASE_DIR, "mlsumo.sumocfg")
+SUMO_CFG = "mlsumo.sumocfg"
 TOTAL_TEST_STEPS = 2000
 
 # Detector IDs
 detectors = ["Node1-2-EB-0", "Node1-2-EB-1", "Node2-7-SB-0", "Node2-7-SB-1"]
 TLS_ID = "Node2"
 
-# ======================
+
 # Helper Functions
-# ======================
 def to_array(state_tuple):
     return np.array(state_tuple, dtype=np.float32).reshape((1, -1))
 
@@ -60,7 +57,7 @@ def apply_action(action):
         next_phase = (get_current_phase(TLS_ID) + 1) % num_phases
         traci.trafficlight.setPhase(TLS_ID, next_phase)
 
-# ======================
+
 # Run Simulation Function
 # ======================
 def run_simulation(control_type="dqn"):

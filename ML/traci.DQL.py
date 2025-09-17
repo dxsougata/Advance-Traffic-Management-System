@@ -1,275 +1,237 @@
-# Step 1: Add modules to provide access to specific libraries and functions
-import os  # Module provides functions to handle file paths, directories, environment variables
-import sys  # Module provides access to Python-specific system parameters and functions
+# ==============================
+# Optimized DQN for Traffic Signal Control (SUMO + TraCI)
+# Faster training without losing performance
+# ==============================
+
+import os
+import sys
 import random
 import numpy as np
-import matplotlib.pyplot as plt  # Visualization
-
-# Step 1.1: (Additional) Imports for Deep Q-Learning
+import matplotlib.pyplot as plt
 import tensorflow as tf
 from tensorflow import keras
 from tensorflow.keras import layers
+import traci
+from collections import deque
 
-# Step 2: Establish path to SUMO (SUMO_HOME)
+# ==============================
+# SUMO Setup
+# ==============================
 if 'SUMO_HOME' in os.environ:
     tools = os.path.join(os.environ['SUMO_HOME'], 'tools')
     sys.path.append(tools)
 else:
     sys.exit("Please declare environment variable 'SUMO_HOME'")
 
-# Step 3: Add Traci module to provide access to specific libraries and functions
-import traci  # Static network information (such as reading and analyzing network files)
+SUMO_CONFIG = ["sumo", "-c", "mlsumo.sumocfg", "--step-length", "1"]
 
-# Step 4: Define Sumo configuration
-Sumo_config = [
-    'sumo',
-    '-c', 'mlsumo.sumocfg',
-    '--step-length', '1',
-]
+# ==============================
+# Simulation Parameters
+# ==============================
+EPISODES = 50
+STEPS_PER_EP = 1500   # shorter episodes → faster training
 
-# Step 5: Open connection between SUMO and Traci
-traci.start(Sumo_config)
-#traci.gui.setSchema("View #0", "real world")
+# RL Hyperparameters
+GAMMA = 0.9
+EPSILON_START = 1.0
+EPSILON_MIN = 0.05
+EPSILON_DECAY = 0.995
+LEARNING_RATE = 0.001
+BATCH_SIZE = 128       # larger batch size
+MEMORY_SIZE = 50000
+TRAIN_EVERY = 20       # train every 20 steps (instead of 10)
+TARGET_UPDATE = 100    # update target net every 100 steps
 
-# -------------------------
-# Step 6: Define Variables
-# -------------------------
+# Action Space
+ACTIONS = [0, 1]   # 0 = keep, 1 = switch
 
-# Variables for RL State (queue lengths from detectors and current phase)
-q_EB_0 = 0
-q_EB_1 = 0
-q_SB_0 = 0
-q_SB_1 = 0
-current_phase = 0
+# Detector IDs
+DETECTORS = ["Node1-2-EB-0", "Node1-2-EB-1", "Node2-7-SB-0", "Node2-7-SB-1"]
+LANES = ["Node1-2-EB_0", "Node1-2-EB_1", "Node2-7-SB_0", "Node2-7-SB_1"]
 
-# ---- Reinforcement Learning Hyperparameters ----
-TOTAL_STEPS = 10000    # The total number of simulation steps for continuous (online) training.
+# Traffic Light ID
+TLS_ID = "Node2"
 
-ALPHA = 0.1            # Learning rate (α) between[0, 1]    #If α = 1, you fully replace the old Q-value with the newly computed estimate.
-                                                            #If α = 0, you ignore the new estimate and never update the Q-value.
-GAMMA = 0.9            # Discount factor (γ) between[0, 1]  #If γ = 0, the agent only cares about the reward at the current step (no future rewards).
-                                                            #If γ = 1, the agent cares equally about current and future rewards, looking at long-term gains.
-EPSILON = 0.1          # Exploration rate (ε) between[0, 1] #If ε = 0 means very greedy, if=1 means very random
+# ==============================
+# Replay Buffer
+# ==============================
+memory = deque(maxlen=MEMORY_SIZE)
 
-ACTIONS = [0, 1]       # The discrete action space (0 = keep phase, 1 = switch phase)
+# ==============================
+# DQN Model
+# ==============================
+STATE_SIZE = 17
+ACTION_SIZE = len(ACTIONS)
 
-
-
-
-# ---- Additional Stability Parameters ----
-MIN_GREEN_STEPS = 100
-last_switch_step = -MIN_GREEN_STEPS
-
-# -------------------------
-# Step 7: Define Functions
-# -------------------------
-
-def build_model(state_size, action_size):
-    """
-    Build a simple feedforward neural network that approximates Q-values.
-    """
-    model = keras.Sequential()                                 # Feedforward neural network
-    model.add(layers.Input(shape=(state_size,)))               # Input layer
-    model.add(layers.Dense(24, activation='relu'))             # First hidden layer
-    model.add(layers.Dense(24, activation='relu'))             # Second hidden layer
-    model.add(layers.Dense(action_size, activation='linear'))  # Output layer
-    model.compile(
-        loss='mse',
-        optimizer=keras.optimizers.Adam(learning_rate=0.001)
-    )
+def build_model():
+    model = keras.Sequential([
+        layers.Input(shape=(STATE_SIZE,)),
+        layers.Dense(64, activation='relu'),
+        layers.Dense(64, activation='relu'),
+        layers.Dense(ACTION_SIZE, activation='linear')
+    ])
+    model.compile(optimizer=keras.optimizers.Adam(learning_rate=LEARNING_RATE),
+                  loss='mse')
     return model
 
+policy_net = build_model()
+target_net = build_model()
+target_net.set_weights(policy_net.get_weights())  # sync weights initially
+
 def to_array(state_tuple):
-    """
-    Convert the state tuple into a NumPy array for neural network input.
-    """
     return np.array(state_tuple, dtype=np.float32).reshape((1, -1))
 
-    # Create the DQN model
-state_size = 5   # (q_EB_0, q_EB_1,q_SB_0, q_SB_1,current_phase)
-action_size = len(ACTIONS)
-dqn_model = build_model(state_size, action_size)
+# ==============================
+# Safe SUMO Access
+# ==============================
+def safe_lane_vehicle_count(detector_id):
+    try: return traci.lanearea.getLastStepVehicleNumber(detector_id)
+    except traci.TraCIException: return 0
 
-def get_max_Q_value_of_state(s): #1. Objective Function
-    state_array = to_array(s)
-    Q_values = dqn_model.predict(state_array, verbose=0)[0]  # shape: (action_size,)
-    return np.max(Q_values)
+def safe_lane_waiting_time(lane_id):
+    try: return traci.lane.getWaitingTime(lane_id)
+    except traci.TraCIException: return 0
 
-def get_reward(state): #2. Constraint 2 
-    """
-    Simple reward function:
-    Negative of total queue length to encourage shorter queues.
-    """
-    total_queue = sum(state[:-1])  # Exclude the current_phase element
-    reward = -float(total_queue)
+def safe_lane_halt_count(detector_id):
+    try: return traci.lanearea.getLastStepHaltingNumber(detector_id)
+    except traci.TraCIException: return 0
+
+def safe_lane_speed(detector_id):
+    try: return traci.lanearea.getLastStepMeanSpeed(detector_id)
+    except traci.TraCIException: return 0
+
+# ==============================
+# State, Action, Reward
+# ==============================
+def get_state():
+    queues = [safe_lane_vehicle_count(d) for d in DETECTORS]
+    waits  = [safe_lane_waiting_time(l) for l in LANES]
+    halts  = [safe_lane_halt_count(d) for d in DETECTORS]
+    speeds = [safe_lane_speed(d) for d in DETECTORS]
+    try: phase = traci.trafficlight.getPhase(TLS_ID)
+    except traci.TraCIException: phase = 0
+    return queues + waits + halts + speeds + [phase]
+
+def apply_action(action):
+    if action == 1:
+        program = traci.trafficlight.getAllProgramLogics(TLS_ID)[0]
+        num_phases = len(program.phases)
+        next_phase = (traci.trafficlight.getPhase(TLS_ID) + 1) % num_phases
+        traci.trafficlight.setPhase(TLS_ID, next_phase)
+
+def get_reward(state, departed):
+    queues = state[0:4]
+    waits  = state[4:8]
+    halts  = state[8:12]
+    speeds = state[12:16]
+    penalty = (sum(queues) + 0.5*sum(waits) + 2*sum(halts))
+    reward = departed - penalty
     return reward
 
-def get_state():  #3&4. Constraint 3 & 4
-    global q_EB_0, q_EB_1, q_SB_0, q_SB_1,current_phase
-    
-    # Detector IDs for Node1-2-EB
-    detector_Node1_2_EB_0 = "Node1-2-EB-0"
-    detector_Node1_2_EB_1 = "Node1-2-EB-1"
-    
-    # Detector IDs for Node2-7-SB
-    detector_Node2_7_SB_0 = "Node2-7-SB-0"
-    detector_Node2_7_SB_1 = "Node2-7-SB-1"
-
-    
-    # Traffic light ID
-    traffic_light_id = "Node2"
-    
-    # Get queue lengths from each detector
-    q_EB_0 = get_queue_length(detector_Node1_2_EB_0)
-    q_EB_1 = get_queue_length(detector_Node1_2_EB_1)
-
-    q_SB_0 = get_queue_length(detector_Node2_7_SB_0)
-    q_SB_1 = get_queue_length(detector_Node2_7_SB_1)
-    
-    # Get current phase index
-    current_phase = get_current_phase(traffic_light_id)
-    
-    return (q_EB_0, q_EB_1, q_SB_0, q_SB_1,current_phase)
-
-def apply_action(action, tls_id="Node2"): #5. Constraint 5
-    """
-    Executes the chosen action on the traffic light, combining:
-      - Min Green Time check
-      - Switching to the next phase if allowed
-    Constraint #5: Ensure at least MIN_GREEN_STEPS pass before switching again.
-    """
-    global last_switch_step
-    
-    if action == 0:
-        # Do nothing (keep current phase)
+# ==============================
+# Training Function
+# ==============================
+def train_model():
+    if len(memory) < BATCH_SIZE * 5:  # wait until enough data
         return
-    elif action == 1:
-        # Check if minimum green time has passed before switching
-        if current_simulation_step - last_switch_step >= MIN_GREEN_STEPS:
-            program = traci.trafficlight.getAllProgramLogics(tls_id)[0]
-            num_phases = len(program.phases)
-            next_phase = (get_current_phase(tls_id) + 1) % num_phases
-            traci.trafficlight.setPhase(tls_id, next_phase)
-            # Record when the switch happened
-            last_switch_step = current_simulation_step
-
-
-
-
-
-
-def update_Q_table(old_state, action, reward, new_state): #6. Constraint 6
-    """
-    In DQN, we do a single-step gradient update instead of a table update.
-    """
-    # 1) Predict current Q-values from old_state (current state)
-    old_state_array = to_array(old_state)
-    Q_values_old = dqn_model.predict(old_state_array, verbose=0)[0]
-    # 2) Predict Q-values for new_state to get max future Q (new state)
-    new_state_array = to_array(new_state)
-    Q_values_new = dqn_model.predict(new_state_array, verbose=0)[0]
-    best_future_q = np.max(Q_values_new)
-        
-    # 3) Incorporate ALPHA to partially update the Q-value
-    Q_values_old[action] = Q_values_old[action] + ALPHA * (reward + GAMMA * best_future_q - Q_values_old[action])
     
-    # 4) Train (fit) the DQN on this single sample
-    dqn_model.fit(old_state_array, np.array([Q_values_old]), verbose=0)
+    minibatch = random.sample(memory, BATCH_SIZE)
+    states, targets = [], []
 
-def get_action_from_policy(state): #7. Constraint 7
-    """
-    Epsilon-greedy strategy using the DQN's predicted Q-values.
-    """
-    if random.random() < EPSILON:
-        return random.choice(ACTIONS)
-    else:
-        state_array = to_array(state)
-        Q_values = dqn_model.predict(state_array, verbose=0)[0]
-        return int(np.argmax(Q_values))
+    for state, action, reward, next_state, done in minibatch:
+        target = policy_net.predict(to_array(state), verbose=0)[0]
+        if done:
+            target[action] = reward
+        else:
+            Q_future = np.max(target_net.predict(to_array(next_state), verbose=0)[0])
+            target[action] = reward + GAMMA * Q_future
+        states.append(state)
+        targets.append(target)
 
-def get_queue_length(detector_id): #8.Constraint 8
-    return traci.lanearea.getLastStepVehicleNumber(detector_id)
+    # Faster than .fit()
+    policy_net.train_on_batch(np.array(states), np.array(targets))
 
-def get_current_phase(tls_id): #8.Constraint 8
-    return traci.trafficlight.getPhase(tls_id)
+# ==============================
+# Training Loop
+# ==============================
+step_history, reward_history, avg_queue_history = [], [], []
+epsilon = EPSILON_START
+step_count = 0
 
-# -------------------------
-# Step 8: Fully Online Continuous Learning Loop
-# -------------------------
-
-# Lists to record data for plotting
-step_history = []
-reward_history = []
-queue_history = []
-
-cumulative_reward = 0.0
-
-print("\n=== Starting Fully Online Continuous Learning (DQN) ===")
-for step in range(TOTAL_STEPS):
-    current_simulation_step = step  # keep this variable for apply_action usage
-    
+print("\n=== Starting Optimized Training ===")
+for ep in range(EPISODES):
+    traci.start(SUMO_CONFIG)
     state = get_state()
-    action = get_action_from_policy(state)
-    apply_action(action)
-    
-    traci.simulationStep()  # Advance simulation by one step
-    
-    new_state = get_state()
-    reward = get_reward(new_state)
-    cumulative_reward += reward
-    
-    update_Q_table(state, action, reward, new_state)
-    
-    # Print Q-values for the old_state right after update
-    updated_q_vals = dqn_model.predict(to_array(state), verbose=0)[0]
+    cumulative_reward = 0
+    total_queue = 0
 
-    # Record data every 100 steps
-    if step % 1 == 0:
-        updated_q_vals = dqn_model.predict(to_array(state), verbose=0)[0]
-        print(f"Step {step}, Current_State: {state}, Action: {action}, New_State: {new_state}, Reward: {reward:.2f}, Cumulative Reward: {cumulative_reward:.2f}, Q-values(current_state): {updated_q_vals}")
-        step_history.append(step)
-        reward_history.append(cumulative_reward)
-        queue_history.append(sum(new_state[:-1]))  # sum of queue lengths
+    for step in range(STEPS_PER_EP):
+        step_count += 1
 
+        # Choose action
+        if random.random() < epsilon:
+            action = random.choice(ACTIONS)
+        else:
+            Q_vals = policy_net.predict(to_array(state), verbose=0)[0]
+            action = int(np.argmax(Q_vals))
 
+        apply_action(action)
 
-# -------------------------
-# Step 9: Close connection between SUMO and Traci
-# -------------------------
-# -------------------------
-# Step 9: Close connection between SUMO and Traci
-# -------------------------
-traci.close()
+        traci.simulationStep()
+        departed = traci.simulation.getDepartedNumber()
+        new_state = get_state()
+        reward = get_reward(new_state, departed)
+        cumulative_reward += reward
+        total_queue += sum(new_state[0:4])
 
-# Save the trained DQN model
-dqn_model.save("trained_dqn_model.h5")   # Saves architecture + weights
+        # Store in memory
+        memory.append((state, action, reward, new_state, False))
+        state = new_state
 
-# Final message + model summary
-print("\nOnline Training completed. Model saved as 'trained_dqn_model.h5'")
-print("DQN Model Summary:")
-dqn_model.summary()
+        # Train model every N steps
+        if step_count % TRAIN_EVERY == 0:
+            train_model()
 
+        # Update target net
+        if step_count % TARGET_UPDATE == 0:
+            target_net.set_weights(policy_net.get_weights())
 
-# -------------------------
-# Visualization of Results
-# -------------------------
+        # Debug
+        if step % 200 == 0:
+            print(f"Ep {ep+1}/{EPISODES}, Step {step}, Reward {reward:.2f}, "
+                  f"Epsilon {epsilon:.3f}, Queues {state[0:4]}, Phase {state[-1]}")
 
-# Plot Cumulative Reward over Simulation Steps
-plt.figure(figsize=(10, 6))
-plt.plot(step_history, reward_history, marker='o', linestyle='-', label="Cumulative Reward")
-plt.xlabel("Simulation Step")
-plt.ylabel("Cumulative Reward")
-plt.title("RL Training (DQN): Cumulative Reward over Steps")
-plt.legend()
-plt.grid(True)
-plt.show()
+    # Decay epsilon
+    if epsilon > EPSILON_MIN:
+        epsilon *= EPSILON_DECAY
 
-# Plot Total Queue Length over Simulation Steps
-plt.figure(figsize=(10, 6))
-plt.plot(step_history, queue_history, marker='o', linestyle='-', label="Total Queue Length")
-plt.xlabel("Simulation Step")
-plt.ylabel("Total Queue Length")
-plt.title("RL Training (DQN): Queue Length over Steps")
-plt.legend()
-plt.grid(True)
-plt.show()
+    traci.close()
+
+    avg_queue = total_queue / STEPS_PER_EP
+    step_history.append(ep+1)
+    reward_history.append(cumulative_reward)
+    avg_queue_history.append(avg_queue)
+
+    # Save checkpoint
+    policy_net.save(f"checkpoint_dqn_ep{ep+1}.h5")
+
+    print(f"=== Episode {ep+1} finished: Reward={cumulative_reward:.2f}, Avg Queue={avg_queue:.2f} ===")
+
+# Final save
+policy_net.save("trained_dqn_model_final2.h5")
+print("\nTraining finished. Model saved as trained_dqn_model_final2.h5")
+
+# ==============================
+# Visualization
+# ==============================
+plt.figure(figsize=(10,5))
+plt.plot(step_history, reward_history, label="Cumulative Reward")
+plt.xlabel("Episode"); plt.ylabel("Reward")
+plt.title("DQN Training: Reward per Episode")
+plt.legend(); plt.grid(True); plt.show()
+
+plt.figure(figsize=(10,5))
+plt.plot(step_history, avg_queue_history, label="Average Queue Length")
+plt.xlabel("Episode"); plt.ylabel("Avg Queue")
+plt.title("DQN Training: Average Queue per Episode")
+plt.legend(); plt.grid(True); plt.show()
