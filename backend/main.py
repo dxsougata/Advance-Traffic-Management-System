@@ -5,7 +5,11 @@ import asyncio
 import json
 import os
 import sys
-from .sumo_env import SumoEnvironment
+# Import that works both as package (uvicorn backend.main:app) and as script (uvicorn main:app)
+try:
+    from .sumo_env import SumoEnvironment
+except ImportError:
+    from sumo_env import SumoEnvironment
 
 # ==============================
 # SUMO PATH
