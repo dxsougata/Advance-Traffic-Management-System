@@ -281,8 +281,6 @@ print("="*70)
 summary = metrics.get_summary()
 
 print(f"🎯 Overall Efficiency Score: {summary['efficiency_score']:.1f}/100")
-print(f"🏆 Total Reward: {summary['total_reward']:.2f}")
-print(f"📈 Average Reward per Step: {summary['avg_reward_per_step']:.3f}")
 print(f"🚗 Average Queue Length: {summary['avg_queue_length']:.2f} vehicles")
 print(f"🔄 Total Phase Changes: {summary['total_phase_changes']}")
 print(f"🚦 Steps Completed: {summary['steps_completed']}")
