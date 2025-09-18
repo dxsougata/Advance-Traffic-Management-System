@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- generated on 2025-09-18 01:34:49 by Eclipse SUMO sumo Version 1.24.0
+<!-- generated on 2025-09-18 01:36:48 by Eclipse SUMO sumo Version 1.24.0
 <sumoConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/sumoConfiguration.xsd">
 
     <input>
@@ -14,7 +14,12 @@
     </time>
 
     <traci_server>
-        <remote-port value="57680"/>
+        <remote-port value="51225"/>
     </traci_server>
 
 </sumoConfiguration>
+-->
+
+<detector xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/det_e2_file.xsd">
+   <interval begin="0.00" end="300.00" id="Node2-7-SB-0" sampledSeconds="1170.85" nVehEntered="4" nVehLeft="0" nVehSeen="4" meanSpeed="0.04" meanTimeLoss="291.87" meanOccupancy="61.24" maxOccupancy="62.48" meanMaxJamLengthInVehicles="3.86" meanMaxJamLengthInMeters="19.28" maxJamLengthInVehicles="4" maxJamLengthInMeters="20.00" jamLengthInVehiclesSum="11567" jamLengthInMetersSum="57829.33" meanHaltingDuration="290.18" maxHaltingDuration="294.30" haltingDurationSum="1160.70" meanIntervalHaltingDuration="290.18" maxIntervalHaltingDuration="294.30" intervalHaltingDurationSum="1160.70" startedHalts="4.00" meanVehicleNumber="3.90" maxVehicleNumber="4" />
+   <interval begin="300.00" end="600.00" id="Node2-7-SB-0" sampledSeconds="1191.69" nVehEntered="1" nVehLeft="1" nVehSeen="5" meanSpeed="0.02" meanTimeLoss="238.00" meanOccupancy="62.35" maxOccupancy="62.48" meanMaxJamLengthInVehicles="3.94" meanMaxJamLengthInMeters="19.69" maxJamLengthInVehicles="4" maxJamLengthInMeters="20.00" jamLengthInVehiclesSum="11806" jamLengthInMetersSum="59075.33" meanHaltingDuration="292.13" maxHaltingDuration="297.70" haltingDurationSum="2044.90" meanIntervalHaltingDuration="168.36" maxIntervalHaltingDuration="291.10" intervalHaltingDurationSum="1178.50" startedHalts="4.00" meanVehicleNumber="3.97" maxVehicleNumber="4" />
