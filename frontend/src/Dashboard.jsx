@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowLeft, Car, GaugeCircle, TrafficCone } from 'lucide-react';
 
-const Dashboard = ({ onBack }) => {
+const Dashboard = ({ onBack, user }) => {
   const [intersectionData, setIntersectionData] = useState(null);
   const [error, setError] = useState(null);
 
@@ -144,6 +144,12 @@ const Dashboard = ({ onBack }) => {
         <h1 className="text-4xl font-extrabold text-white text-center flex-grow">
           Smart Traffic Management System
         </h1>
+        {user && (
+          <div className="ml-4 text-right">
+            <div className="text-sm text-gray-300">Signed in as</div>
+            <div className="text-white font-semibold">{user.name || user.email_id}</div>
+          </div>
+        )}
         <div className="w-20"></div>
       </div>
 

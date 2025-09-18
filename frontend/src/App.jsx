@@ -9,9 +9,16 @@ import './App.css'; // Make sure to import the CSS file
 
 function App() {
   const [page, setPage] = useState('login');
+  const [user, setUser] = useState(null);
 
-  const handleLogin = () => setPage('dashboard');
-  const handleSignUp = () => setPage('dashboard');
+  const handleLogin = (userObj) => {
+    setUser(userObj);
+    setPage('dashboard');
+  };
+  const handleSignUp = (userObj) => {
+    setUser(userObj);
+    setPage('dashboard');
+  };
   const handleBack = () => {
     if (page === 'dashboard') {
       setPage('login');
@@ -23,7 +30,7 @@ function App() {
       return <LoginPage onLogin={handleLogin} onSignUp={handleSignUp} />;
     }
     if (page === 'dashboard') {
-      return <Dashboard onBack={handleBack} />;
+      return <Dashboard onBack={handleBack} user={user} />;
     }
     return null;
   };

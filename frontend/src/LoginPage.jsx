@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 
-// Assuming you have separate controller files for user and auth
-const API_BASE_URL = 'http://localhost:8000/api'; 
+// Use a relative API base so Vite dev server can proxy to backend
+const API_BASE_URL = '/api';
 
 const LoginPage = ({ onLogin }) => { // We only need onLogin to pass the token up
   const [isLoginView, setIsLoginView] = useState(true);
@@ -42,7 +42,8 @@ const LoginPage = ({ onLogin }) => { // We only need onLogin to pass the token u
     setErrors({}); // Clear previous errors
 
     try {
-      let endpoint = isLoginView ? '/users/login' : '/users/signup';
+  // backend routes: POST /api/users (signup) and POST /api/users/login (login)
+  let endpoint = isLoginView ? '/users/login' : '/users';
       let body = isLoginView 
         ? { email_id: userId, password }
         : { name, email_id: userId, password };
@@ -52,6 +53,8 @@ const LoginPage = ({ onLogin }) => { // We only need onLogin to pass the token u
         headers: {
           'Content-Type': 'application/json',
         },
+        // include credentials so httpOnly cookies from backend are stored
+        credentials: 'include',
         body: JSON.stringify(body),
       });
 
@@ -63,10 +66,15 @@ const LoginPage = ({ onLogin }) => { // We only need onLogin to pass the token u
       }
       
       if (isLoginView) {
-        // For login, we expect a success status and can call onLogin
-        console.log('Login successful:', data);
-        // Assuming your login returns success: true. You might also get a token.
-        onLogin(); // Notify the parent component that login was successful
+        // For login, call /api/users/me to get the current user object (backend attaches cookie)
+        try {
+          const meResp = await fetch(`${API_BASE_URL}/users/me`, { credentials: 'include' });
+          const meData = await meResp.json();
+          if (!meResp.ok) throw new Error(meData.message || 'Failed to fetch user');
+          onLogin(meData.user);
+        } catch (err) {
+          setErrors({ form: err.message });
+        }
       } else {
         // For sign-up, switch to the login view so they can log in
         console.log('Sign-up successful:', data);

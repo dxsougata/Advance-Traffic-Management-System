@@ -16,5 +16,9 @@
     "url": "https://github.com/Sayan238/Smart-Traffic-Management-Systern/issues"
   },
   "homepage": "https://github.com/Sayan238/Smart-Traffic-Management-Systern#readme",
-  "description": ""
+  "description": "",
+  "dependencies": {
+    "@tailwindcss/vite": "^4.1.13",
+    "tailwindcss": "^4.1.13"
+  }
 }

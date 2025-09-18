@@ -1,14 +1,12 @@
-// Create a new file at routes/user.routes.js
+const express = require('express');
+const { handleUserSignUp, handleUserLogin } = require('../controllers/user.controller');
 
-import { Router } from 'express';
-import { handleUserSignUp, handleUserLogin } from '../controllers/user.controller.js';
+const router = express.Router();
 
-const router = Router();
+// POST /api/users  -> signup
+router.post('/', handleUserSignUp);
 
-// When a POST request comes to /signup, run the handleUserSignUp function
-router.post('/signup', handleUserSignUp);
-
-// When a POST request comes to /login, run the handleUserLogin function
+// POST /api/users/login -> login
 router.post('/login', handleUserLogin);
 
-export default router;
+module.exports = router;
