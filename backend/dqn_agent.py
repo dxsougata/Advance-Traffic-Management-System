@@ -21,15 +21,14 @@ else:
 SUMO_BINARY = "sumo"  # or "sumo-gui"
 SUMO_CONFIG = "mlsumo.sumocfg"  # your SUMO config
 
-# ==============================
 # Traffic Light & Detectors
 # ==============================
-TLS_ID = "Node2"
+TLS_ID = "J2"
 DETECTORS = ["Node1-2-EB-0", "Node1-2-EB-1", "Node2-7-SB-0", "Node2-7-SB-1",
-             "Node2-3-WB-0", "Node2-3-WB-1", "Node2-5-NB-0", "Node2-5-NB-1"]
+             "Node2-3-EB-0", "Node2-3-EB-1", "Node2-5-NB-0", "Node2-5-NB-1"]
 
 LANES = ["Node1-2-EB_0", "Node1-2-EB_1", "Node2-7-SB_0", "Node2-7-SB_1",
-         "Node2-3-WB_0", "Node2-3-WB_1", "Node2-5-NB_0", "Node2-5-NB_1"]
+         "Node2-3-EB_0", "Node2-3-EB_1", "Node2-5-NB_0", "Node2-5-NB_1"]
 
 STATE_SIZE = len(DETECTORS)*4 + 1  # queues, waits, halts, speeds + current phase
 ACTION_SIZE = 4  # assume 4 traffic light phases
