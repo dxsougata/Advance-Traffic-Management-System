@@ -195,7 +195,7 @@ class TrafficMetrics:
 # -----------------------------
 # Run Simulation
 # -----------------------------
-TOTAL_STEPS = 1000
+TOTAL_STEPS = 500
 metrics = TrafficMetrics()
 
 print("🚦 Starting DQN Model Evaluation...")
@@ -289,9 +289,7 @@ print(f"🚦 Steps Completed: {summary['steps_completed']}")
 print(f"✅ Vehicles Arrived: {summary['vehicles_arrived']}")
 print(f"🚀 Vehicles Departed: {summary['vehicles_departed']}")
 
-if summary['vehicles_departed'] > 0:
-    completion_rate = summary['vehicles_arrived'] / summary['vehicles_departed'] * 100
-    print(f"📊 Trip Completion Rate: {completion_rate:.1f}%")
+
 
 print("\n💡 Performance Interpretation:")
 if summary['efficiency_score'] >= 80:
@@ -310,10 +308,3 @@ else:
     print("   🔴 VERY POOR: Model is not effectively controlling traffic.")
     print("   ❗ Check training process and model architecture.")
 
-print("\n🔍 Troubleshooting Tips:")
-print("   • If efficiency is low, try training for more episodes")
-print("   • Check if your traffic demand matches training conditions") 
-print("   • Verify detector and traffic light IDs are correct")
-print("   • Compare with fixed-time controller baseline")
-
-print("="*70)
