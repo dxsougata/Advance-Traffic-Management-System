@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- generated on 2025-09-18 01:36:48 by Eclipse SUMO sumo Version 1.24.0
+<sumoConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/sumoConfiguration.xsd">
+
+    <input>
+        <net-file value="C:\Users\Sayan Barman\OneDrive\Desktop\summer project\Smart-Traffic-Management-Systern\backend\sumoml.net.xml"/>
+        <route-files value="C:\Users\Sayan Barman\OneDrive\Desktop\summer project\Smart-Traffic-Management-Systern\backend\mlsumo.rou.xml"/>
+        <additional-files value="C:\Users\Sayan Barman\OneDrive\Desktop\summer project\Smart-Traffic-Management-Systern\backend\mlsumo.add.xml"/>
+    </input>
+
+    <time>
+        <step-length value="0.1"/>
+    </time>
+
+    <traci_server>
+        <remote-port value="51225"/>
+    </traci_server>
+
+</sumoConfiguration>
+-->
+
+<detector xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/det_e2_file.xsd">
+   <interval begin="0.00" end="300.00" id="Node1-2-EB-0" sampledSeconds="205.72" nVehEntered="76" nVehLeft="75" nVehSeen="76" meanSpeed="7.62" meanTimeLoss="1.19" meanOccupancy="12.71" maxOccupancy="25.00" meanMaxJamLengthInVehicles="0.00" meanMaxJamLengthInMeters="0.01" maxJamLengthInVehicles="1" maxJamLengthInMeters="2.41" jamLengthInVehiclesSum="11" jamLengthInMetersSum="25.47" meanHaltingDuration="0.89" maxHaltingDuration="1.20" haltingDurationSum="13.30" meanIntervalHaltingDuration="0.89" maxIntervalHaltingDuration="1.20" intervalHaltingDurationSum="13.30" startedHalts="15.00" meanVehicleNumber="0.71" maxVehicleNumber="2" />
+   <interval begin="300.00" end="600.00" id="Node1-2-EB-0" sampledSeconds="208.49" nVehEntered="75" nVehLeft="75" nVehSeen="76" meanSpeed="7.65" meanTimeLoss="1.18" meanOccupancy="12.90" maxOccupancy="25.00" meanMaxJamLengthInVehicles="0.00" meanMaxJamLengthInMeters="0.01" maxJamLengthInVehicles="1" maxJamLengthInMeters="2.58" jamLengthInVehiclesSum="10" jamLengthInMetersSum="23.91" meanHaltingDuration="0.73" maxHaltingDuration="1.40" haltingDurationSum="12.40" meanIntervalHaltingDuration="0.73" maxIntervalHaltingDuration="1.40" intervalHaltingDurationSum="12.40" startedHalts="17.00" meanVehicleNumber="0.72" maxVehicleNumber="2" />
