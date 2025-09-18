@@ -5,8 +5,11 @@ import asyncio
 import json
 import os
 import sys
+import numpy as np
+import tensorflow as tf
+from tensorflow.keras.models import load_model
 
-# Import that works both as a package and as a script
+# Import SUMO environment
 try:
     from .sumo_env import SumoEnvironment
 except ImportError:
@@ -25,131 +28,200 @@ else:
 import traci
 
 # ==============================
-# FASTAPI APP SETUP
+# DQN MODEL CONFIGURATION
+# ==============================
+TLS_ID = "J2"
+DETECTORS = ["Node1-2-EB-0", "Node1-2-EB-1", "Node2-7-SB-0", "Node2-7-SB-1",
+             "Node2-3-EB-0", "Node2-3-EB-1", "Node2-5-NB-0", "Node2-5-NB-1"]
+LANES = ["Node1-2-EB_0", "Node1-2-EB_1", "Node2-7-SB_0", "Node2-7-SB_1",
+         "Node2-3-EB_0", "Node2-3-EB_1", "Node2-5-NB_0", "Node2-5-NB_1"]
+
+STATE_SIZE = len(DETECTORS)*4 + 1  # queues, waits, halts, speeds + current phase
+ACTION_SIZE = 4
+ACTION_DURATION = 10  # seconds per phase
+
+MODEL_PATH = "trained_dqn_model.h5"
+
+# Fix for metrics deserialization issue
+try:
+    trained_model = load_model(
+        MODEL_PATH,
+        compile=False,
+        custom_objects={"mse": tf.keras.losses.MeanSquaredError}
+    )
+    print(f"✅ Loaded trained DQN model from {MODEL_PATH}")
+except Exception as e:
+    print(f"❌ Failed to load model: {e}")
+    trained_model = None
+
+# ==============================
+# Helper functions
+# ==============================
+def safe_get(func, *args, default=0):
+    try:
+        result = func(*args)
+        return result if result is not None else default
+    except traci.TraCIException:
+        return default
+
+def get_dqn_state():
+    queues = [safe_get(traci.lanearea.getLastStepVehicleNumber, d) for d in DETECTORS]
+    waits = [safe_get(traci.lane.getWaitingTime, l) for l in LANES]
+    halts = [safe_get(traci.lanearea.getLastStepHaltingNumber, d) for d in DETECTORS]
+    speeds = [safe_get(traci.lanearea.getLastStepMeanSpeed, d) for d in DETECTORS]
+
+    try:
+        phase = traci.trafficlight.getPhase(TLS_ID)
+    except traci.TraCIException:
+        phase = 0
+
+    queues = [min(q/20.0, 1.0) for q in queues]
+    waits = [min(w/300.0, 1.0) for w in waits]
+    halts = [min(h/15.0, 1.0) for h in halts]
+    speeds = [s/50.0 for s in speeds]
+    phase_norm = phase / (ACTION_SIZE - 1)
+
+    return np.array(queues + waits + halts + speeds + [phase_norm], dtype=np.float32)
+
+def get_dqn_action():
+    if trained_model is None:
+        return 0
+    try:
+        state = np.expand_dims(get_dqn_state(), axis=0)
+        q_values = trained_model.predict(state, verbose=0)
+        return int(np.argmax(q_values[0]))
+    except Exception as e:
+        print(f"❌ Error getting DQN action: {e}")
+        return 0
+
+def apply_dqn_action(action):
+    try:
+        current_phase = traci.trafficlight.getPhase(TLS_ID)
+        if current_phase != action:
+            traci.trafficlight.setPhase(TLS_ID, action)
+    except traci.TraCIException as e:
+        print(f"❌ Error applying action: {e}")
+
+# ==============================
+# FastAPI setup
 # ==============================
 app = FastAPI()
-
-# Add CORS middleware to allow requests from your frontend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Allows all origins for development
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 # ==============================
-# SUMO ENVIRONMENT INITIALIZATION
+# SUMO environment
 # ==============================
-# Initialize the SUMO environment once when the server starts
-env = SumoEnvironment(sumo_cfg="mlsumo.sumocfg", step_length=0.1)
-
+sumo_started = False
+def start_sumo_simulation():
+    global sumo_started
+    if not sumo_started:
+        try:
+            traci.start([
+                "sumo", "-c", "mlsumo.sumocfg",
+                "--no-step-log", "true",
+                "--time-to-teleport", "-1",
+                "--step-length", "1",
+                "--start"
+            ])
+            sumo_started = True
+            print("🚦 SUMO simulation started")
+        except Exception as e:
+            print(f"❌ Failed to start SUMO: {e}")
 
 @app.on_event("startup")
-def start_sumo():
-    """Starts the SUMO simulation when the FastAPI server boots up."""
-    env.start(gui=False) # Set gui=True if you want to see the simulation window
+def startup_event():
+    start_sumo_simulation()
 
 @app.on_event("shutdown")
-def shutdown_sumo():
-    """Closes the SUMO simulation when the FastAPI server shuts down."""
-    env.close()
+def shutdown_event():
+    global sumo_started
+    if sumo_started:
+        traci.close()
+        sumo_started = False
+        print("🛑 SUMO simulation closed")
 
 # ==============================
-# REAL-TIME STREAMING ENDPOINT
+# Streaming endpoint
 # ==============================
 @app.get("/status/stream")
 async def stream_traffic():
-    """
-    This endpoint streams real-time traffic data using Server-Sent Events (SSE).
-    """
-    # Initialize counters for the timer-based traffic light logic
+    global sumo_started
+    if not sumo_started:
+        start_sumo_simulation()
+
     step_counter = 0
+    action_counter = 0
     current_action = 0
+    last_reward = 0
 
     async def event_generator():
-        nonlocal step_counter, current_action
-        
+        nonlocal step_counter, action_counter, current_action, last_reward
         while True:
             try:
-                # === DYNAMIC ACTION LOGIC ===
-                # This block decides when to change the traffic light phase.
-                # Here, we switch the light every 30 steps (approx. 30 seconds).
-                if step_counter > 0 and step_counter % 30 == 0:
-                    # Flip the action between 0 and 1
-                    current_action = 1 - current_action
-                
-                # Advance the SUMO simulation with the current (potentially new) action
-                next_state, reward, done = env.step(current_action)
+                # Restart simulation if no vehicles
+                min_expected = safe_get(traci.simulation.getMinExpectedNumber)
+                if min_expected == 0:
+                    traci.close()
+                    start_sumo_simulation()
+                    step_counter = action_counter = 0
 
+                # Update DQN action
+                if action_counter >= ACTION_DURATION or action_counter == 0:
+                    current_action = get_dqn_action()
+                    apply_dqn_action(current_action)
+                    action_counter = 0
+
+                # Step SUMO
+                traci.simulationStep()
                 step_counter += 1
-                
-                # --- DATA GATHERING FROM SUMO ---
-                # Aggregate vehicle counts and speeds from all detectors
-                vehicle_counts = []
-                speeds = []
-                for det in env.detectors:
-                    vc = traci.lanearea.getLastStepVehicleNumber(det)
-                    sp = traci.lanearea.getLastStepMeanSpeed(det)
-                    vehicle_counts.append(vc)
-                    if sp >= 0: # Ensure speed is valid
-                        speeds.append(sp)
+                action_counter += 1
 
+                # Gather metrics
+                vehicle_counts = [safe_get(traci.lanearea.getLastStepVehicleNumber, d) for d in DETECTORS]
+                speeds = [safe_get(traci.lanearea.getLastStepMeanSpeed, d) for d in DETECTORS if safe_get(traci.lanearea.getLastStepMeanSpeed, d) >=0]
                 total_vehicle_count = int(sum(vehicle_counts))
-                avg_speed_value = round(float(sum(speeds) / len(speeds)), 2) if speeds else 0.0
+                avg_speed_value = round(float(sum(speeds)/len(speeds)),2) if speeds else 0.0
+                status_level = "Low" if total_vehicle_count<10 else "Medium" if total_vehicle_count<40 else "High"
 
-                # --- CONGESTION STATUS CALCULATION ---
-                # Simple metric to determine the traffic status
-                lane_capacity = 10 # An assumption, adjust as needed
-                congestion_per = (total_vehicle_count / max(1, lane_capacity * len(env.detectors))) * 100
-                if congestion_per < 10:
-                    status_level = "Low"
-                elif 10<= congestion_per < 70:
-                    status_level = "Medium"
-                else:
-                    status_level = "High"
-
-                # --- SIGNAL STATE DERIVATION ---
-                # Determine current signal states based on the traffic light's phase
-                try:
-                    tls_id = getattr(env, "TLS_ID", "")
-                    current_phase = traci.trafficlight.getPhase(tls_id)
-                except Exception:
-                    current_phase = 0
-
-                # Simple 2-phase plan assumption: even phase -> EB green, odd phase -> SB green
-                eb_green = (current_phase % 2 == 0)
-                
-                signals = {}
-                for d in env.detectors:
-                    if "-EB-" in d:
-                        signals[d] = "green" if eb_green else "red"
-                    elif "-SB-" in d:
-                        signals[d] = "red" if eb_green else "green"
-                    else: # Default for any other detectors
-                        signals[d] = "red"
-
-                # --- PREPARE AND SEND DATA ---
-                # Format the data into the shape expected by the frontend
-                intersection_name = getattr(env, "TLS_ID", "Intersection")
                 data = {
-                    intersection_name: {
+                    f"Intersection_{TLS_ID}": {
                         "status": status_level,
                         "vehicleCount": total_vehicle_count,
                         "averageSpeed": avg_speed_value,
-                        "signals": signals,
+                        "currentPhase": int(current_action),
+                        "stepCounter": step_counter
                     }
                 }
 
-                # Yield the data in SSE format
                 yield f"data: {json.dumps(data)}\n\n"
-                
-                # Wait for 1 second before the next update
-                await asyncio.sleep(0.3)
+                await asyncio.sleep(0.5)
 
             except Exception as e:
                 print(f"⚠️ Streaming error: {e}")
-                # If an error occurs, wait before retrying
-                await asyncio.sleep(0.3)
+                try:
+                    traci.close()
+                    sumo_started = False
+                    start_sumo_simulation()
+                except:
+                    pass
+                await asyncio.sleep(2.0)
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+# ==============================
+# Status endpoint
+# ==============================
+@app.get("/status")
+async def get_status():
+    return {
+        "sumo_connected": sumo_started,
+        "dqn_model_loaded": trained_model is not None,
+        "traffic_light_id": TLS_ID,
+        "detectors": DETECTORS
+    }

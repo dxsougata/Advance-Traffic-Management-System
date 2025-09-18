@@ -9,7 +9,8 @@ const Dashboard = ({ onBack, user }) => {
     let eventSource;
 
     const connectStream = () => {
-      eventSource = new EventSource('http://localhost:8000/status/stream');
+      // Make sure this matches your FastAPI backend port
+      eventSource = new EventSource("http://localhost:8000/status/stream");
 
       eventSource.onopen = () => {
         console.log("✅ Connected to traffic stream");
