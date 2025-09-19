@@ -127,7 +127,8 @@ def start_sumo_simulation():
                 "--no-step-log", "true",
                 "--time-to-teleport", "300",
                 "--step-length", "0.8",
-                "--start"
+                "--start",
+                "--no-warnings"
             ])
             sumo_started = True
             print("🚦 SUMO simulation started")
