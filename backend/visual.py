@@ -5,9 +5,8 @@ import numpy as np
 import traci
 from tensorflow.keras.models import load_model
 
-# -----------------------------
+
 # SUMO Setup
-# -----------------------------
 if "SUMO_HOME" not in os.environ:
     raise SystemExit("Please declare environment variable 'SUMO_HOME'")
 
@@ -21,9 +20,8 @@ MIN_PHASE_DURATION = 5      # Minimum steps to hold a phase before switching
 ACTION_DURATION = 15        # Steps to maintain each action (match training)
 SLEEP_SECONDS = 0.1         # For GUI visualization
 
-# -----------------------------
+
 # Load Trained DQN Model
-# -----------------------------
 MODEL_PATH = "trained_dqn_model.h5"
 try:
     model = load_model(MODEL_PATH, compile=False)
@@ -32,9 +30,7 @@ except Exception as e:
     print(f"❌ Failed to load model: {e}")
     sys.exit(1)
 
-# -----------------------------
 # SUMO Detector and Traffic Light IDs (MATCH TRAINING)
-# -----------------------------
 DETECTORS = ["Node1-2-EB-0", "Node1-2-EB-1", "Node2-7-SB-0", "Node2-7-SB-1",
              "Node2-3-EB-0", "Node2-3-EB-1", "Node2-5-NB-0", "Node2-5-NB-1"]
 
@@ -46,9 +42,8 @@ TLS_ID = "J2"
 ACTION_SIZE = 4  # Must match training (4 phases)
 STATE_SIZE = len(DETECTORS)*4 + 1  # Must match training
 
-# -----------------------------
+
 # Helper Functions (MATCH TRAINING EXACTLY)
-# -----------------------------
 def safe_get(func, *args, default=0):
     """Safe wrapper for TraCI calls - matches training code"""
     try:
@@ -120,9 +115,8 @@ def get_reward():
     except traci.TraCIException:
         return -10
 
-# -----------------------------
+
 # Evaluation Metrics
-# -----------------------------
 class TrafficMetrics:
     def __init__(self):
         self.total_waiting_time = 0
@@ -203,14 +197,12 @@ class TrafficMetrics:
         
         return (reward_score + queue_score + throughput_score) / 3
 
-# -----------------------------
 # Run Simulation
-# -----------------------------
 TOTAL_STEPS = 300
 metrics = TrafficMetrics()
 
-print("🚦 Starting DQN Model Evaluation...")
-print(f"📊 Expected state size: {STATE_SIZE}")
+print("Starting DQN Model Evaluation...")
+print(f"Expected state size: {STATE_SIZE}")
 
 # Start SUMO
 traci.start(["sumo-gui", "-c", SUMO_CFG, "--step-length", "1", "--no-step-log"])
@@ -218,10 +210,10 @@ traci.start(["sumo-gui", "-c", SUMO_CFG, "--step-length", "1", "--no-step-log"])
 try:
     # Verify state size matches model
     initial_state = get_state()
-    print(f"✅ Actual state size: {initial_state.shape[1]}")
+    print(f"Actual state size: {initial_state.shape[1]}")
     
     if initial_state.shape[1] != STATE_SIZE:
-        print(f"❌ ERROR: State size mismatch! Expected {STATE_SIZE}, got {initial_state.shape[1]}")
+        print(f" ERROR: State size mismatch! Expected {STATE_SIZE}, got {initial_state.shape[1]}")
         sys.exit(1)
     
     state = initial_state
@@ -230,12 +222,12 @@ try:
     current_action = 0
     total_reward = 0
     
-    print("🎯 Starting evaluation loop...")
+    print(" Starting evaluation loop...")
     
     for step in range(TOTAL_STEPS):
         # Check if simulation should continue
         if traci.simulation.getMinExpectedNumber() == 0:
-            print(f"🏁 No more vehicles at step {step}. Ending evaluation.")
+            print(f" No more vehicles at step {step}. Ending evaluation.")
             break
         
         # Take action every ACTION_DURATION steps (matches training)
@@ -249,7 +241,7 @@ try:
             
             # Debug output
             if step % 100 == 0:
-                print(f"🧠 Step {step}: Q-values={q_values}, Chosen action={current_action}")
+                print(f" Step {step}: Q-values={q_values}, Chosen action={current_action}")
         
         # Advance simulation
         traci.simulationStep()
@@ -271,7 +263,7 @@ try:
         if step % 50 == 0:
             raw_queues = [safe_get(traci.lanearea.getLastStepVehicleNumber, d) for d in DETECTORS]
             vehicles_remaining = traci.simulation.getMinExpectedNumber()
-            print(f"📈 Step {step}: Phase={current_phase}, Queues={sum(raw_queues)}, "
+            print(f"Step {step}: Phase={current_phase}, Queues={sum(raw_queues)}, "
                   f"Vehicles={vehicles_remaining}, Reward={reward:.2f}")
         
         # Optional: slow down for visualization
@@ -282,21 +274,20 @@ finally:
     traci.close()
     print("✅ Simulation finished and SUMO closed.")
 
-# -----------------------------
+
 # Print Evaluation Report
-# -----------------------------
 print("\n" + "="*70)
-print("📊 DQN MODEL PERFORMANCE EVALUATION")
+print("DQN MODEL PERFORMANCE EVALUATION")
 print("="*70)
 
 summary = metrics.get_summary()
 
-print(f"🚗 Average Queue Length: {summary['avg_queue_length']:.2f} vehicles")
-print(f"⚡ Average Traffic Speed: {summary['avg_speed']*3.6:.2f} km/h")  # convert m/s → km/h
-print(f"🔄 Total Phase Changes: {summary['total_phase_changes']}")
-print(f"🚦 Steps Completed: {summary['steps_completed']}")
-print(f"✅ Vehicles Arrived: {summary['vehicles_arrived']}")
-print(f"🚀 Vehicles Departed: {summary['vehicles_departed']}")
+print(f" Average Queue Length: {summary['avg_queue_length']:.2f} vehicles")
+print(f" Average Traffic Speed: {summary['avg_speed']*3.6:.2f} km/h")  # convert m/s → km/h
+print(f" Total Phase Changes: {summary['total_phase_changes']}")
+print(f" Steps Completed: {summary['steps_completed']}")
+print(f" Vehicles Arrived: {summary['vehicles_arrived']}")
+print(f" Vehicles Departed: {summary['vehicles_departed']}")
 
 
 

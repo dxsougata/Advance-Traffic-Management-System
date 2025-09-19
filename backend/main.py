@@ -15,9 +15,8 @@ try:
 except ImportError:
     from sumo_env import SumoEnvironment
 
-# ==============================
+
 # SUMO PATH CONFIGURATION
-# ==============================
 if "SUMO_HOME" in os.environ:
     tools_path = os.path.join(os.environ["SUMO_HOME"], "tools")
     if tools_path not in sys.path:
@@ -27,9 +26,7 @@ else:
 
 import traci
 
-# ==============================
 # DQN MODEL CONFIGURATION
-# ==============================
 TLS_ID = "J2"
 DETECTORS = ["Node1-2-EB-0", "Node1-2-EB-1", "Node2-7-SB-0", "Node2-7-SB-1",
              "Node2-3-EB-0", "Node2-3-EB-1", "Node2-5-NB-0", "Node2-5-NB-1"]
@@ -54,9 +51,8 @@ except Exception as e:
     print(f"❌ Failed to load model: {e}")
     trained_model = None
 
-# ==============================
+
 # Helper functions
-# ==============================
 def safe_get(func, *args, default=0):
     try:
         result = func(*args)
@@ -102,9 +98,8 @@ def apply_dqn_action(action):
     except traci.TraCIException as e:
         print(f"❌ Error applying action: {e}")
 
-# ==============================
+
 # FastAPI setup
-# ==============================
 app = FastAPI()
 app.add_middleware(
     CORSMiddleware,
@@ -114,9 +109,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ==============================
+
 # SUMO environment
-# ==============================
 sumo_started = False
 def start_sumo_simulation():
     global sumo_started
@@ -147,9 +141,7 @@ def shutdown_event():
         sumo_started = False
         print("🛑 SUMO simulation closed")
         
-# A new mapping to translate phases to human-readable signal states
-# Note: The lanes are assumed to be "North-South" and "East-West"
-# based on common intersection layouts.
+
 PHASE_LANES_MAP = {
     0: {"North-South": "green", "East-West": "red"},
     1: {"North-South": "yellow", "East-West": "red"},
@@ -157,9 +149,8 @@ PHASE_LANES_MAP = {
     3: {"North-South": "red", "East-West": "yellow"},
 }
 
-# ==============================
+
 # Streaming endpoint
-# ==============================
 @app.get("/status/stream")
 async def stream_traffic():
     global sumo_started
@@ -229,9 +220,8 @@ async def stream_traffic():
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
-# ==============================
+
 # Status endpoint
-# ==============================
 @app.get("/status")
 async def get_status():
     return {

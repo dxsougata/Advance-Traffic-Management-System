@@ -9,20 +9,17 @@ import traci
 from collections import deque
 import matplotlib.pyplot as plt
 
-# ==============================
 # SUMO Setup
-# ==============================
 if 'SUMO_HOME' in os.environ:
     tools = os.path.join(os.environ['SUMO_HOME'], 'tools')
     sys.path.append(tools)
 else:
     raise EnvironmentError("Please declare the environment variable 'SUMO_HOME'")
 
-SUMO_BINARY = "sumo"  # or "sumo-gui"
-SUMO_CONFIG = "mlsumo.sumocfg"  # your SUMO config
+SUMO_BINARY = "sumo"  
+SUMO_CONFIG = "mlsumo.sumocfg"  
 
 # Traffic Light & Detectors
-# ==============================
 TLS_ID = "J2"
 DETECTORS = ["Node1-2-EB-0", "Node1-2-EB-1", "Node2-7-SB-0", "Node2-7-SB-1",
              "Node2-3-EB-0", "Node2-3-EB-1", "Node2-5-NB-0", "Node2-5-NB-1"]
@@ -31,14 +28,13 @@ LANES = ["Node1-2-EB_0", "Node1-2-EB_1", "Node2-7-SB_0", "Node2-7-SB_1",
          "Node2-3-EB_0", "Node2-3-EB_1", "Node2-5-NB_0", "Node2-5-NB_1"]
 
 STATE_SIZE = len(DETECTORS)*4 + 1  # queues, waits, halts, speeds + current phase
-ACTION_SIZE = 4  # assume 4 traffic light phases
+ACTION_SIZE = 4 
 
-# Action duration (how long to maintain each phase)
+
 ACTION_DURATION = 10  # seconds
 
-# ==============================
+
 # DQN Parameters
-# ==============================
 GAMMA = 0.95
 LR = 0.001
 EPSILON = 1.0
@@ -50,9 +46,8 @@ MEMORY = deque(maxlen=50000)
 # Update target network frequency
 TARGET_UPDATE_FREQ = 10
 
-# ==============================
+
 # Build DQN Model
-# ==============================
 def build_model():
     model = keras.Sequential([
         layers.Input(shape=(STATE_SIZE,)),
@@ -68,9 +63,8 @@ model = build_model()
 target_model = build_model()
 target_model.set_weights(model.get_weights())
 
-# ==============================
+
 # SUMO Safe Access
-# ==============================
 def safe_get(func, *args, default=0):
     try:
         result = func(*args)
@@ -118,9 +112,9 @@ def get_reward():
         
         # Get current state for queue and wait info
         state = get_state()
-        queues = state[0:8]  # Already normalized
-        waits = state[8:16]  # Already normalized
-        halts = state[16:24] # Already normalized
+        queues = state[0:8]  
+        waits = state[8:16]  
+        halts = state[16:24] 
         
         # Reward components
         throughput_reward = arrived * 10  # Reward for vehicles completing trips
@@ -135,9 +129,8 @@ def get_reward():
     except traci.TraCIException:
         return -10  # Penalty for simulation errors
 
-# ==============================
+
 # Experience Replay with Double DQN
-# ==============================
 def replay():
     if len(MEMORY) < BATCH_SIZE:
         return
@@ -166,9 +159,7 @@ def replay():
     
     model.fit(states, targets, epochs=1, verbose=0)
 
-# ==============================
 # Training Loop
-# ==============================
 EPISODES = 500
 STEPS_PER_EPISODE = 1000
 moving_avg_rewards = []
@@ -260,15 +251,11 @@ for episode in range(EPISODES):
         model.save(checkpoint_path)
         print(f"💾 Checkpoint saved: {checkpoint_path}")
 
-# ==============================
-# Save final model
-# ==============================
-model.save("trained_dqn_model.h5")
-print("🎯 Training complete. Model saved as trained_dqn_model.h5")
 
-# ==============================
+# Save final modelmodel.save("trained_dqn_model.h5")
+print("Training complete. Model saved as trained_dqn_model.h5")
+
 # Plot results
-# ==============================
 plt.figure(figsize=(12, 4))
 
 plt.subplot(1, 2, 1)
@@ -289,7 +276,7 @@ plt.title("Exploration Rate Decay")
 plt.tight_layout()
 plt.show()
 
-print("\n📊 Training Statistics:")
+print("\n Training Statistics:")
 print(f"Final Average Reward: {np.mean(episode_rewards[-50:]):.2f}")
 print(f"Best Episode Reward: {max(episode_rewards):.2f}")
 print(f"Final Epsilon: {EPSILON:.3f}")

@@ -5,9 +5,8 @@ import matplotlib.pyplot as plt
 import traci
 from tensorflow.keras.models import load_model
 
-# -----------------------------
+
 # SUMO Setup
-# -----------------------------
 if "SUMO_HOME" not in os.environ:
     raise SystemExit("Please declare environment variable 'SUMO_HOME'")
 
@@ -26,9 +25,8 @@ ACTION_SIZE = 4
 ACTION_DURATION = 10 
 TOTAL_STEPS = 2000
 
-# -----------------------------
+
 # Load DQN model 
-# -----------------------------
 MODEL_PATH = os.path.join(os.path.dirname(__file__), "trained_dqn_model.h5")
 try:
     dqn_model = load_model(MODEL_PATH, compile=False)
