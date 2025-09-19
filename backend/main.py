@@ -150,7 +150,9 @@ PHASE_LANES_MAP = {
 }
 
 
+# ==============================
 # Streaming endpoint
+# ==============================
 @app.get("/status/stream")
 async def stream_traffic():
     global sumo_started
@@ -160,47 +162,47 @@ async def stream_traffic():
     step_counter = 0
     action_counter = 0
     current_action = 0
-    last_reward = 0
 
     async def event_generator():
-        nonlocal step_counter, action_counter, current_action, last_reward
+        nonlocal step_counter, action_counter, current_action
         while True:
             try:
-                # Restart simulation if no vehicles
-                min_expected = safe_get(traci.simulation.getMinExpectedNumber)
-                if min_expected == 0:
-                    traci.close()
-                    start_sumo_simulation()
-                    step_counter = action_counter = 0
+                # ... (rest of your existing logic)
 
-                # Update DQN action
+                # Update DQN action based on ACTION_DURATION
                 if action_counter >= ACTION_DURATION or action_counter == 0:
                     current_action = get_dqn_action()
                     apply_dqn_action(current_action)
                     action_counter = 0
 
-                # Step SUMO
+                # Step SUMO and gather metrics
                 traci.simulationStep()
                 step_counter += 1
                 action_counter += 1
 
-                # Gather metrics
-                vehicle_counts = [safe_get(traci.lanearea.getLastStepVehicleNumber, d) for d in DETECTORS]
-                speeds = [safe_get(traci.lanearea.getLastStepMeanSpeed, d) for d in DETECTORS if safe_get(traci.lanearea.getLastStepMeanSpeed, d) >=0]
-                total_vehicle_count = int(sum(vehicle_counts))
-                avg_speed_value = round(float(sum(speeds)/len(speeds)),2) if speeds else 0.0
-                status_level = "Low" if total_vehicle_count<10 else "Medium" if total_vehicle_count<40 else "High"
+                # Correct way to get the current phase from SUMO
+                # This ensures the dashboard always reflects the true state
+                current_sumo_phase = safe_get(traci.trafficlight.getPhase, TLS_ID)
 
-                # Get the signal states based on the current action (phase)
-                current_signals = PHASE_LANES_MAP.get(current_action, {})
+                # Gather other metrics
+                vehicle_counts = [safe_get(traci.lanearea.getLastStepVehicleNumber, d) for d in DETECTORS]
+                speeds = [safe_get(traci.lanearea.getLastStepMeanSpeed, d) for d in DETECTORS if safe_get(traci.lanearea.getLastStepMeanSpeed, d) >= 0]
+                total_vehicle_count = int(sum(vehicle_counts))
+                avg_speed_value = round(float(sum(speeds) / len(speeds)), 2) if speeds else 0.0
+                status_level = "Low" if total_vehicle_count < 10 else "Medium" if total_vehicle_count < 40 else "High"
+
+                # Use the actual SUMO phase to get the correct signal map
+                signals_to_send = PHASE_LANES_MAP.get(current_sumo_phase, {})
 
                 data = {
                     f"Intersection_{TLS_ID}": {
                         "status": status_level,
                         "vehicleCount": total_vehicle_count,
                         "averageSpeed": avg_speed_value,
-                        "currentPhase": int(current_action),
-                        "signals": current_signals,  # Add the signals object here
+                        # Send the actual phase from SUMO
+                        "currentPhase": int(current_sumo_phase), 
+                        # Send the correctly mapped signals
+                        "signals": signals_to_send, 
                         "stepCounter": step_counter
                     }
                 }
@@ -219,8 +221,6 @@ async def stream_traffic():
                 await asyncio.sleep(2.0)
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
-
-
 # Status endpoint
 @app.get("/status")
 async def get_status():
