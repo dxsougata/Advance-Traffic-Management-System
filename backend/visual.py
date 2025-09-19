@@ -134,6 +134,7 @@ class TrafficMetrics:
         self.last_phase = None
         self.vehicles_arrived = 0
         self.vehicles_departed = 0
+        self.speeds = []   # NEW: track average speed at each step
         
     def update(self, step, current_phase, state, reward):
         self.step_count = step
@@ -145,7 +146,7 @@ class TrafficMetrics:
         self.last_phase = current_phase
         
         # Extract queue info from normalized state
-        raw_queues = [int(q * 20) for q in state[0][0:8]]  # Denormalize queues
+        raw_queues = [int(q * 20) for q in state[0][0:8]]
         self.queue_lengths.append(sum(raw_queues))
         
         # Track vehicles
@@ -154,11 +155,19 @@ class TrafficMetrics:
             self.vehicles_departed += traci.simulation.getDepartedNumber()
         except:
             pass
+        
+        # NEW: record average speed of vehicles in the network
+        try:
+            mean_speed = traci.simulation.getMeanSpeed()  # m/s
+            self.speeds.append(mean_speed)
+        except:
+            self.speeds.append(0)
     
     def get_summary(self):
         avg_queue = np.mean(self.queue_lengths) if self.queue_lengths else 0
         avg_reward = np.mean(self.rewards) if self.rewards else 0
         total_reward = sum(self.rewards)
+        avg_speed = np.mean(self.speeds) if self.speeds else 0
         
         return {
             'avg_queue_length': avg_queue,
@@ -168,8 +177,10 @@ class TrafficMetrics:
             'vehicles_arrived': self.vehicles_arrived,
             'vehicles_departed': self.vehicles_departed,
             'steps_completed': self.step_count,
+            'avg_speed': avg_speed,   # NEW
             'efficiency_score': self.calculate_efficiency_score()
         }
+
     
     def calculate_efficiency_score(self):
         """Calculate efficiency score based on multiple metrics"""
@@ -195,7 +206,7 @@ class TrafficMetrics:
 # -----------------------------
 # Run Simulation
 # -----------------------------
-TOTAL_STEPS = 500
+TOTAL_STEPS = 300
 metrics = TrafficMetrics()
 
 print("🚦 Starting DQN Model Evaluation...")
@@ -280,8 +291,8 @@ print("="*70)
 
 summary = metrics.get_summary()
 
-print(f"🎯 Overall Efficiency Score: {summary['efficiency_score']:.1f}/100")
 print(f"🚗 Average Queue Length: {summary['avg_queue_length']:.2f} vehicles")
+print(f"⚡ Average Traffic Speed: {summary['avg_speed']*3.6:.2f} km/h")  # convert m/s → km/h
 print(f"🔄 Total Phase Changes: {summary['total_phase_changes']}")
 print(f"🚦 Steps Completed: {summary['steps_completed']}")
 print(f"✅ Vehicles Arrived: {summary['vehicles_arrived']}")
@@ -289,20 +300,4 @@ print(f"🚀 Vehicles Departed: {summary['vehicles_departed']}")
 
 
 
-print("\n💡 Performance Interpretation:")
-if summary['efficiency_score'] >= 80:
-    print("   🟢 EXCELLENT: Model is controlling traffic very effectively!")
-    print("   ✨ The DQN has learned excellent traffic management strategies.")
-elif summary['efficiency_score'] >= 60:
-    print("   🟡 GOOD: Model shows solid traffic control performance.")
-    print("   👍 The DQN has learned reasonable traffic management.")
-elif summary['efficiency_score'] >= 40:
-    print("   🟠 FAIR: Model performance is moderate, room for improvement.")
-    print("   🔧 Consider more training episodes or hyperparameter tuning.")
-elif summary['efficiency_score'] >= 20:
-    print("   🟠 POOR: Model needs significant improvement.")
-    print("   🔄 More training episodes or different reward function may help.")
-else:
-    print("   🔴 VERY POOR: Model is not effectively controlling traffic.")
-    print("   ❗ Check training process and model architecture.")
 

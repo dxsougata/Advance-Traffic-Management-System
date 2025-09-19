@@ -113,7 +113,7 @@ class TrafficMetrics:
 # -----------------------------
 # Run Simulation
 # -----------------------------
-TOTAL_STEPS = 500
+TOTAL_STEPS = 300
 metrics = TrafficMetrics()
 
 print("🚦 Starting STATIC TRAFFIC CONTROL Evaluation...")

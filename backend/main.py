@@ -145,6 +145,16 @@ def shutdown_event():
         traci.close()
         sumo_started = False
         print("🛑 SUMO simulation closed")
+        
+# A new mapping to translate phases to human-readable signal states
+# Note: The lanes are assumed to be "North-South" and "East-West"
+# based on common intersection layouts.
+PHASE_LANES_MAP = {
+    0: {"North-South": "green", "East-West": "red"},
+    1: {"North-South": "yellow", "East-West": "red"},
+    2: {"North-South": "red", "East-West": "green"},
+    3: {"North-South": "red", "East-West": "yellow"},
+}
 
 # ==============================
 # Streaming endpoint
@@ -189,12 +199,16 @@ async def stream_traffic():
                 avg_speed_value = round(float(sum(speeds)/len(speeds)),2) if speeds else 0.0
                 status_level = "Low" if total_vehicle_count<10 else "Medium" if total_vehicle_count<40 else "High"
 
+                # Get the signal states based on the current action (phase)
+                current_signals = PHASE_LANES_MAP.get(current_action, {})
+
                 data = {
                     f"Intersection_{TLS_ID}": {
                         "status": status_level,
                         "vehicleCount": total_vehicle_count,
                         "averageSpeed": avg_speed_value,
                         "currentPhase": int(current_action),
+                        "signals": current_signals,  # Add the signals object here
                         "stepCounter": step_counter
                     }
                 }

@@ -24,7 +24,7 @@ LANES = ["Node1-2-EB_0","Node1-2-EB_1","Node2-7-SB_0","Node2-7-SB_1",
          "Node2-3-EB_0","Node2-3-EB_1","Node2-5-NB_0","Node2-5-NB_1"]
 ACTION_SIZE = 4  # number of traffic light phases
 ACTION_DURATION = 10  # steps per phase
-TOTAL_STEPS = 500
+TOTAL_STEPS = 2000
 
 # -----------------------------
 # Load DQN model

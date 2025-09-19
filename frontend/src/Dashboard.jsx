@@ -1,6 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowLeft, Car, GaugeCircle, TrafficCone } from 'lucide-react';
 
+// Phase mapping based on your tlLogic
+const PHASE_MAP = {
+  0: { "North-South": "green", "East-West": "red" },
+  1: { "North-South": "yellow", "East-West": "red" },
+  2: { "North-South": "red", "East-West": "green" },
+  3: { "North-South": "red", "East-West": "yellow" }
+};
+
 const Dashboard = ({ onBack, user }) => {
   const [intersectionData, setIntersectionData] = useState(null);
   const [error, setError] = useState(null);
@@ -71,47 +79,50 @@ const Dashboard = ({ onBack, user }) => {
     );
   }
 
-  const renderIntersectionCard = (name, data) => (
-    <div
-      key={name}
-      className="bg-gray-700/50 backdrop-blur-sm p-6 rounded-xl shadow-lg border border-gray-600/50 flex flex-col h-full"
-    >
-      <h3 className="text-xl font-semibold mb-4 text-white flex items-center">
-        <TrafficCone className="w-5 h-5 text-green-400 mr-2" /> {name}
-      </h3>
+  const renderIntersectionCard = (name, data) => {
+    // Get the signals for the current phase from the PHASE_MAP
+    const currentSignals = PHASE_MAP[data.currentPhase] || {};
 
-      {/* Status */}
-      <div className="flex items-center justify-between mb-3">
-        <span className="text-gray-400 text-sm">Status:</span>
-        <span
-          className={`${getStatusColor(data.status)} text-white text-xs font-bold px-2 py-1 rounded-full`}
-        >
-          {data.status}
-        </span>
-      </div>
+    return (
+      <div
+        key={name}
+        className="bg-gray-700/50 backdrop-blur-sm p-6 rounded-xl shadow-lg border border-gray-600/50 flex flex-col h-full"
+      >
+        <h3 className="text-xl font-semibold mb-4 text-white flex items-center">
+          <TrafficCone className="w-5 h-5 text-green-400 mr-2" /> {name}
+        </h3>
 
-      {/* Vehicle Count */}
-      <div className="flex items-center justify-between mb-3">
-        <span className="text-gray-400 text-sm flex items-center">
-          <Car className="w-4 h-4 mr-1" /> Vehicle Count:
-        </span>
-        <span className="text-white text-md font-medium">{data.vehicleCount}</span>
-      </div>
+        {/* Status */}
+        <div className="flex items-center justify-between mb-3">
+          <span className="text-gray-400 text-sm">Status:</span>
+          <span
+            className={`${getStatusColor(data.status)} text-white text-xs font-bold px-2 py-1 rounded-full`}
+          >
+            {data.status}
+          </span>
+        </div>
 
-      {/* Average Speed */}
-      <div className="flex items-center justify-between mb-6">
-        <span className="text-gray-400 text-sm flex items-center">
-          <GaugeCircle className="w-4 h-4 mr-1" /> Avg Speed:
-        </span>
-        <span className="text-white text-md font-medium">{data.averageSpeed} km/h</span>
-      </div>
+        {/* Vehicle Count */}
+        <div className="flex items-center justify-between mb-3">
+          <span className="text-gray-400 text-sm flex items-center">
+            <Car className="w-4 h-4 mr-1" /> Vehicle Count:
+          </span>
+          <span className="text-white text-md font-medium">{data.vehicleCount}</span>
+        </div>
 
-      {/* Live Signals */}
-      <div className="flex-grow bg-gray-800/50 p-4 rounded-lg border-gray-700/40 mt-auto">
-        <h4 className="text-md font-semibold mb-3 text-green-300">Live Signals</h4>
-        <div className="grid grid-cols-2 gap-3">
-          {data.signals &&
-            Object.entries(data.signals).map(([direction, state]) => {
+        {/* Average Speed */}
+        <div className="flex items-center justify-between mb-6">
+          <span className="text-gray-400 text-sm flex items-center">
+            <GaugeCircle className="w-4 h-4 mr-1" /> Avg Speed:
+          </span>
+          <span className="text-white text-md font-medium">{data.averageSpeed} km/h</span>
+        </div>
+
+        {/* Live Signals */}
+        <div className="flex-grow bg-gray-800/50 p-4 rounded-lg border-gray-700/40 mt-auto">
+          <h4 className="text-md font-semibold mb-3 text-green-300">Live Signals</h4>
+          <div className="grid grid-cols-2 gap-3">
+            {Object.entries(currentSignals).map(([direction, state]) => {
               const colorClass = getSignalColor(state);
               const label = String(state || '').toUpperCase();
               return (
@@ -127,10 +138,11 @@ const Dashboard = ({ onBack, user }) => {
                 </div>
               );
             })}
+          </div>
         </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div className="min-h-screen p-8 text-white font-sans">
