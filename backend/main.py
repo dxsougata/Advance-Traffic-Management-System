@@ -123,10 +123,10 @@ def start_sumo_simulation():
     if not sumo_started:
         try:
             traci.start([
-                "sumo", "-c", "mlsumo.sumocfg",
+                "sumo-gui", "-c", "mlsumo.sumocfg",
                 "--no-step-log", "true",
-                "--time-to-teleport", "-1",
-                "--step-length", "1",
+                "--time-to-teleport", "300",
+                "--step-length", "0.8",
                 "--start"
             ])
             sumo_started = True
